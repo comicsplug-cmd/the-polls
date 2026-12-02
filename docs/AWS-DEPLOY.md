@@ -38,6 +38,18 @@ Workflow: [`.github/workflows/aws-deploy.yml`](../.github/workflows/aws-deploy.y
 > **Important:** the API must always run exactly **one** task. SQLite on EFS is a
 > single-writer store. To scale horizontally later, move the database to RDS.
 
+## Order of operations
+
+1. **Certificate first** — request and validate the ACM certificate. This needs
+   DNS records but no hosting, and it takes a few minutes to reach `ISSUED`.
+2. **Hosting second** — deploy the stack; it creates the ALB and returns its DNS
+   name.
+3. **DNS last** — point the domain at the ALB now that the target exists.
+4. Verify HTTPS.
+
+Pointing DNS before the ALB exists resolves to nothing, and the stack refuses to
+attach an unvalidated certificate, so this order avoids a failed deploy.
+
 ## Prerequisites
 
 - AWS CLI v2 configured with an account you administer.
@@ -88,12 +100,48 @@ only after every launch gate is genuinely complete, by editing the API task
 definition environment in `cloudformation.yml` (or moving the flags to another
 secret).
 
-## 2. HTTPS (recommended, optional)
+## 2. HTTPS certificate (do this first)
 
-Request/validate an ACM certificate for the hostname you will use, in the stack
-region, then note its ARN. If you skip this, the ALB serves plain HTTP on its
-own DNS name and the admin cookie is issued without `Secure` (fine for a
-private preview, not for public use).
+The ALB cannot serve HTTPS until the certificate is **ISSUED**, so request it
+before deploying the stack. ACM public certificates are free.
+
+```sh
+aws acm request-certificate \
+  --region eu-north-1 \
+  --domain-name thepolls.site \
+  --subject-alternative-names www.thepolls.site \
+  --validation-method DNS
+```
+
+Take the `CertificateArn` from the output, then read the DNS validation records:
+
+```sh
+aws acm describe-certificate --region eu-north-1 \
+  --certificate-arn <CERT_ARN> \
+  --query 'Certificate.DomainValidationOptions[].[DomainName,ResourceRecord.Name,ResourceRecord.Type,ResourceRecord.Value]' \
+  --output table
+```
+
+Add each `CNAME` at your DNS host, then poll until the status is `ISSUED`:
+
+```sh
+aws acm describe-certificate --region eu-north-1 --certificate-arn <CERT_ARN> \
+  --query 'Certificate.Status'
+```
+
+With Namecheap, the **Host** field is the record name *without* the zone suffix
+(Namecheap appends `thepolls.site`), and the **Value** is the full target without
+a trailing dot. For the two records above that looks like:
+
+| Type | Host | Value |
+| --- | --- | --- |
+| CNAME | `_542d…` | `_5057….acm-validations.aws` |
+| CNAME | `_72d8….www` | `_670f….acm-validations.aws` |
+
+If you skip this step, deploy without `AWS_DOMAIN_NAME`/`AWS_CERTIFICATE_ARN`:
+the ALB serves plain HTTP on its own DNS name and the admin cookie is issued
+without `Secure` (fine for a private preview, not for public use).
+
 
 ## 3. Create the GitHub OIDC role
 
@@ -200,20 +248,41 @@ gh run watch --repo comicsplug-cmd/the-polls
 
 ## 6. Point DNS at the load balancer
 
+Deploy the stack first so the ALB exists, then read its DNS name:
+
 ```sh
 aws elbv2 describe-load-balancers --names the-polls-alb \
   --query 'LoadBalancers[0].DNSName' --output text
 ```
 
-Create a `CNAME` (or Route 53 alias `A`/`AAAA`) from `polls.example.com` to that
-DNS name. If you set `AWS_DOMAIN_NAME` and `AWS_CERTIFICATE_ARN`, HTTP is
-redirected to HTTPS automatically.
+### Namecheap (BasicDNS)
 
-Verify:
+In **Domain List → thepolls.site → Manage → Advanced DNS**:
+
+1. Delete the parking records:
+   - `A Record`, Host `@` → `162.255.119.201`
+   - `CNAME Record`, Host `www` → `parkingpage.namecheap.com`
+2. Add the apex record. A `CNAME` is **not allowed** at the root (it breaks the
+   zone and email), so use Namecheap's **ALIAS Record**:
+   - Type `ALIAS Record`, Host `@`, Value `<ALB DNS name>`, TTL Automatic.
+3. Add the `www` record:
+   - Type `CNAME Record`, Host `www`, Value `<ALB DNS name>`, TTL Automatic.
+
+`<ALB DNS name>` looks like
+`the-polls-alb-1234567890.eu-north-1.elb.amazonaws.com` — no `http://`, no
+trailing dot. Both names resolve to the same ALB; the certificate covers
+`thepolls.site` and `www.thepolls.site`.
+
+If you use Route 53 instead, create a hosted zone for the domain, delegate the
+registrar's nameservers to it, and add `A`/`AAAA` **alias** records at the apex
+and `www` pointing at the ALB.
+
+Verify (DNS can take a few minutes, and Namecheap ALIAS can take longer):
 
 ```sh
-curl -fsS https://polls.example.com/api/health/ready
+curl -fsS https://thepolls.site/api/health/ready
 ```
+
 
 ## Operations
 
