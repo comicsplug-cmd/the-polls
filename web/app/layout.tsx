@@ -13,5 +13,5 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#f3f0e8" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body><div className="site-shell"><SiteHeader /><main>{children}</main><SiteFooter /></div></body></html>;
+  return <html lang="en"><body><div className="site-shell"><div className="not-inec-watermark" aria-hidden="true" /><SiteHeader /><main>{children}</main><SiteFooter /></div></body></html>;
 }
