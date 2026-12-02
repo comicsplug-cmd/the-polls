@@ -57,6 +57,15 @@ The API needs a persistent volume at `/data` and the same environment variables 
 
 Use `deploy/the-polls-api.service`, `deploy/the-polls-web.service`, and `deploy/Caddyfile` with a release build of the API. `docs/OPERATIONS.md` covers the hardening, backup, and incident steps. The Caddyfile reads `API_UPSTREAM` and `WEB_UPSTREAM` and defaults to localhost, so it works unchanged for the systemd layout.
 
+### 4. AWS (ECS Fargate + EFS)
+
+`deploy/aws/cloudformation.yml` runs the API and web app as two ECS Fargate
+services behind one Application Load Balancer, with the SQLite database on a
+persistent EFS volume and images in ECR. `.github/workflows/aws-deploy.yml`
+builds, pushes and deploys from GitHub on every push to `main` (no local build).
+See [`docs/AWS-DEPLOY.md`](docs/AWS-DEPLOY.md) for the one-time OIDC, secret,
+TLS and first-deploy steps.
+
 ### Preview-only hosting
 
 The Next.js app alone can be deployed to Vercel (project root `web/`) as a read-only showcase. Without `API_SERVER_BASE` it serves sample data and disables voting, receipts, and admin actions. That is not the live service: real ballots need the API and its durable SQLite volume.
