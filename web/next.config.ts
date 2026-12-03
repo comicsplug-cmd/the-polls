@@ -2,10 +2,10 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   // Emit a self-contained server bundle so the Docker image can run without
-  // node_modules. Vercel ignores this and uses its own builder.
+  // node_modules.
   output: "standalone",
   async rewrites() {
-    const target = process.env.API_PROXY_TARGET || (process.env.VERCEL ? "" : "http://127.0.0.1:8080");
+    const target = process.env.API_PROXY_TARGET || "http://127.0.0.1:8080";
     return target ? [{ source: "/api/:path*", destination: `${target}/api/:path*` }] : [];
   },
   async headers() {

@@ -1,6 +1,6 @@
 import { previewElections, previewTally } from "@/lib/preview-data";
 
-export const serverApi = process.env.API_SERVER_BASE || (process.env.VERCEL ? "" : "http://127.0.0.1:8080/api");
+export const serverApi = process.env.API_SERVER_BASE || "http://127.0.0.1:8080/api";
 export const apiConfigured = Boolean(serverApi);
 
 export type PublicConfig = {

@@ -1,4 +1,4 @@
-// Read-only Vercel showcase fallback. Keep this in sync with data/seed/elections.json.
+// Offline fallback used when the API is unreachable. Keep this in sync with data/seed/elections.json.
 type CandidateTuple = [party: string, name: string, runningMate: string];
 
 const presidentialTickets: CandidateTuple[] = [
