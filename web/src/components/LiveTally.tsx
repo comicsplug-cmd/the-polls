@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ShareResult } from "@/components/ShareResult";
 import { leadersOf, sharePercent, sortTally } from "@/lib/tally";
 
 type Tally = {
@@ -65,6 +66,7 @@ export function LiveTally({ slug, initial, compact = false }: { slug: string; in
         })}
       </ol> : <p className="empty-tally">Candidate standings will appear once the roster is published.</p>}
       {compact && hiddenCount > 0 ? <p className="tally-more">Showing the top {shown.length} of {sorted.length} tickets</p> : null}
+      {!compact ? <ShareResult title={tally.election} totalCounted={tally.total_counted} rows={sorted} /> : null}
       <p className="tally-caption" aria-live="polite">{tally.preview_only ? "Read-only showcase · no payments or live counts" : updated ? "Updated moments ago" : "Server-rendered count · refreshes every 30 seconds"}</p>
     </section>
   );
