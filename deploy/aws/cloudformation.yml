@@ -339,10 +339,6 @@ Resources:
               Value: "https://api.paystack.co"
             - Name: PAYSTACK_SYNTHETIC_EMAIL_DOMAIN
               Value: "receipts.invalid"
-            # Read from the secret so the operator controls the console username
-            # as well as the password, without editing this template.
-            - Name: ADMIN_USERNAME
-              ValueFrom: !Sub "${SecretArn}:ADMIN_USERNAME::"
             - Name: PAYSTACK_FEE_PASS_THROUGH_CONFIRMED
               Value: "false"
             - Name: PAID_POLLING_ENABLED
@@ -366,6 +362,10 @@ Resources:
             - Name: ADMIN_CONTROLS_VERIFIED
               Value: "false"
           Secrets:
+            # The console username lives in the secret too, so the operator
+            # controls both halves of the sign-in without editing this template.
+            - Name: ADMIN_USERNAME
+              ValueFrom: !Sub "${SecretArn}:ADMIN_USERNAME::"
             - Name: PAYSTACK_SECRET_KEY
               ValueFrom: !Sub "${SecretArn}:PAYSTACK_SECRET_KEY::"
             - Name: DEVICE_FINGERPRINT_HMAC_KEY
