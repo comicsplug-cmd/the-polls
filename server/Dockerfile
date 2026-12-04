@@ -16,7 +16,17 @@ COPY server/migrations ./migrations
 COPY server/src ./src
 COPY data /app/data
 
-RUN cargo build --release --locked
+# COPY preserves the source mtimes, and they are older than the stub build
+# above, so cargo considers the crate fresh and silently ships the stub
+# `fn main() {}` binary. Touching the sources invalidates that fingerprint and
+# forces the real build. The size assertion then fails the image build rather
+# than letting a stub reach ECR again: a real binary is ~10-20 MB, the stub is
+# ~0.4 MB.
+RUN find src -name '*.rs' -exec touch {} + \
+    && cargo build --release --locked \
+    && bytes=$(stat -c%s target/release/the-polls-api) \
+    && echo "the-polls-api: ${bytes} bytes" \
+    && test "$bytes" -gt 2000000
 
 # Runtime stage. SQLite is bundled into the binary; rustls removes the OpenSSL
 # dependency, so only CA certificates and curl (for the health probe) are needed.
