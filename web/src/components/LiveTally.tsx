@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { ShareResult } from "@/components/ShareResult";
 import { leadersOf, sharePercent, sortTally } from "@/lib/tally";
 
-type Tally = {
+export type Tally = {
   election: string;
   total_counted: number;
   updated_at: string;

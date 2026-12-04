@@ -71,6 +71,9 @@ Conditions:
   EnableTls: !And
     - !Not [!Equals [!Ref CertificateArn, ""]]
     - !Not [!Equals [!Ref DomainName, ""]]
+  # When TLS is on, port 80 must do nothing but redirect. The plaintext /api/*
+  # forward rule is only needed when there is no HTTPS listener to reach.
+  NoTls: !Not [!Condition EnableTls]
 
 Resources:
   # ---------------------------------------------------------------- Network
@@ -495,6 +498,9 @@ Resources:
 
   HttpApiRule:
     Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    # Without this condition the rule outranks the listener's redirect action,
+    # so http://<domain>/api/* was served in plaintext even with TLS enabled.
+    Condition: NoTls
     Properties:
       ListenerArn: !Ref HttpListener
       Priority: 10

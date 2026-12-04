@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { LiveTally } from "@/components/LiveTally";
-import { formatDate, getConfig, getElections, getTally } from "@/lib/api";
+import { DegradedNotice } from "@/components/DegradedNotice";
+import { LiveTally, type Tally } from "@/components/LiveTally";
+import { formatDate, getConfig, getElections, getTally, type FeedStatus } from "@/lib/api";
 
 type Election = {
   slug: string;
@@ -22,12 +23,21 @@ function statusLabel(election: Election) {
 }
 
 export default async function HomePage() {
-  const [pollsRaw, config] = await Promise.all([getElections(), getConfig()]);
-  const polls = pollsRaw as Election[];
-  const tallies = await Promise.all(polls.map((poll) => getTally(poll.slug)));
+  const [pollsFeed, configFeed] = await Promise.all([getElections<Election>(), getConfig()]);
+  const polls = pollsFeed.data;
+  const config = configFeed.data;
+  const tallyFeeds = await Promise.all(polls.map((poll) => getTally<Tally>(poll.slug)));
+  const tallies = tallyFeeds.map((feed) => feed.data);
+  const statuses = [pollsFeed.status, configFeed.status, ...tallyFeeds.map((feed) => feed.status)];
+  const feedStatus: FeedStatus = statuses.includes("error")
+    ? "error"
+    : statuses.includes("unreachable")
+      ? "unreachable"
+      : "live";
   const featuredPoll = polls.find((poll) => poll.included) || polls[0];
 
   return <>
+    <DegradedNotice status={feedStatus} />
     {config.demo_mode ? <div className="demo-banner wrap" role="status"><strong>TEST MODE</strong> Paystack test keys only. You can walk the full ballot → payment → receipt loop, but no real money moves and these counts are not a live result.</div> : null}
     <section className="hero wrap">
       <div className="hero-copy">

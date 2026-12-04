@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Countdown } from "@/components/Countdown";
-import { LiveTally } from "@/components/LiveTally";
+import { DegradedNotice } from "@/components/DegradedNotice";
+import { LiveTally, type Tally } from "@/components/LiveTally";
 import { VotePanel } from "@/components/VotePanel";
-import { getConfig, getElection, getTally, formatDate } from "@/lib/api";
+import { getConfig, getElection, getTally, formatDate, type FeedStatus } from "@/lib/api";
 
 type Candidate = { id: number; party: string; name: string; running_mate?: string | null };
 type Election = { slug: string; title: string; region: string; election_date: string; open_at: string; close_at: string; server_now?: string; included: boolean; roster_status: string; source_url: string; source_label: string; is_open: boolean; demo_mode?: boolean; candidates: Candidate[] };
@@ -13,15 +14,24 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const election = await getElection(slug) as Election | null;
+  const { data: election } = await getElection<Election>(slug);
   return { title: election ? `${election.title} mock poll` : "Election poll", description: "Choose a candidate, follow public standings, and review the poll method. This is not an official election." };
 }
 
 export default async function ElectionPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const election = await getElection(slug) as Election | null;
+  const electionFeed = await getElection<Election>(slug);
+  const election = electionFeed.data;
   if (!election) notFound();
-  const [tally, config] = await Promise.all([getTally(slug), getConfig()]);
+  const [tallyFeed, configFeed] = await Promise.all([getTally<Tally>(slug), getConfig()]);
+  const tally = tallyFeed.data;
+  const config = configFeed.data;
+  const feedStatuses = [electionFeed.status, tallyFeed.status, configFeed.status];
+  const feedStatus: FeedStatus = feedStatuses.includes("error")
+    ? "error"
+    : feedStatuses.includes("unreachable")
+      ? "unreachable"
+      : "live";
   const serverNow = election.server_now || config.server_now;
   const closed = !election.is_open && new Date(serverNow).getTime() > new Date(election.close_at).getTime();
   const demoMode = election.demo_mode ?? config.demo_mode;
@@ -32,6 +42,7 @@ export default async function ElectionPage({ params }: { params: Promise<{ slug:
     : "ROSTER QA PENDING";
 
   return <>
+    <DegradedNotice status={feedStatus} />
     <section className="election-mast wrap">
       <Link className="back-link" href="/#polls">← All polls</Link>
       {demoMode ? <p className="demo-banner" role="status"><strong>TEST MODE</strong> Paystack test keys only. No real money moves and no live result is published from this instance.</p> : null}

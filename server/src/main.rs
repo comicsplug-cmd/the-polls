@@ -1840,8 +1840,14 @@ async fn admin_refund(
     let Some(session) = admin_session(&state, &headers, true).await else {
         return ApiError::response(StatusCode::UNAUTHORIZED, "Admin session required");
     };
-    let row = sqlx::query_as::<_, (i64,Option<i64>,String,Option<String>)>("SELECT b.id,p.actual_amount_kobo,b.status,p.refund_status FROM ballots b JOIN payments p ON p.ballot_id=b.id WHERE b.receipt_id=?")
-        .bind(&req.receipt_id).fetch_optional(&state.db).await.unwrap_or(None);
+    let row = match sqlx::query_as::<_, (i64,Option<i64>,String,Option<String>)>("SELECT b.id,p.actual_amount_kobo,b.status,p.refund_status FROM ballots b JOIN payments p ON p.ballot_id=b.id WHERE b.receipt_id=?")
+        .bind(&req.receipt_id).fetch_optional(&state.db).await {
+        Ok(row) => row,
+        // A database failure is not "this receipt does not exist"; reporting it
+        // as 404 would tell an operator to stop looking when the real fault is
+        // the store.
+        Err(_) => return ApiError::response(StatusCode::INTERNAL_SERVER_ERROR, "Could not read the receipt"),
+    };
     let Some((id, amount, status, refund_status)) = row else {
         return ApiError::response(StatusCode::NOT_FOUND, "Receipt not found");
     };
