@@ -24,11 +24,20 @@ Prerequisites: Rust stable, Node.js 20+, and npm.
 
 The preview has election pages and sample tallies; paid checkout stays unavailable until explicitly enabled and configured. Any credential shared in chat should be treated as exposed and replaced before integration. The Paystack secret belongs only in the API process environment.
 
-## Deploy (AWS)
+## Deploy (AWS only)
 
-The only supported target is a single AWS EC2 instance running Docker Compose behind Caddy, which terminates HTTPS for `POLL_DOMAIN`. `deploy-aws.sh` at the workspace root launches a `t3.small` in `eu-north-1`, installs Docker, clones this repository, uploads `.env`, and starts the stack.
+Three supported AWS paths, from least to most control. All of them keep the
+SQLite database on a persistent volume: recreating the container without that
+volume loses every ballot.
 
-Prerequisites: an AWS account with EC2 access, a domain whose DNS points at the instance, and ports 80/443 open.
+### 1. Docker Compose on EC2 (recommended)
+
+`deploy-aws.sh` at the workspace root launches a `t3.small` in `eu-north-1`,
+installs Docker, clones this repository, uploads `.env`, and starts the stack
+behind Caddy, which terminates HTTPS for `POLL_DOMAIN`.
+
+Prerequisites: an AWS account with EC2 access, a DNS record pointing at the
+instance, and ports 80/443 open.
 
 ```sh
 ./deploy-aws.sh launch     # keypair, security group, instance
@@ -36,9 +45,28 @@ Prerequisites: an AWS account with EC2 access, a domain whose DNS points at the 
 ./deploy-aws.sh deploy     # upload .env, start containers
 ```
 
-Images are pulled from `ghcr.io/<owner>/<repo>` when published; set `BUILD_FROM_SOURCE=true` to compile on the instance instead (the script adds 4 GB swap for the Rust build).
+Images are pulled from `ghcr.io/<owner>/<repo>` when published; set
+`BUILD_FROM_SOURCE=true` to compile on the instance instead (the script adds
+4 GB swap for the Rust build).
 
-The SQLite database lives in the `polls-data` volume at `/data/polls.sqlite`. Back it up with the procedure in `docs/OPERATIONS.md`; recreating the container without that volume loses every ballot.
+The SQLite database lives in the `polls-data` volume at `/data/polls.sqlite`.
+Back it up with the procedure in `docs/OPERATIONS.md`.
+
+### 2. ECS Fargate + EFS
+
+`deploy/aws/cloudformation.yml` runs the API and web app as two ECS Fargate
+services behind one Application Load Balancer, with the SQLite database on a
+persistent EFS volume and images in ECR. `.github/workflows/aws-deploy.yml`
+builds, pushes and deploys from GitHub on every push to `main` (no local build).
+See [`docs/AWS-DEPLOY.md`](docs/AWS-DEPLOY.md) for the one-time OIDC, secret,
+TLS and first-deploy steps.
+
+### 3. systemd on an EC2 instance
+
+`deploy/the-polls-api.service`, `deploy/the-polls-web.service` and
+`deploy/Caddyfile` run the release build directly on an instance without
+Docker. `docs/OPERATIONS.md` covers hardening, backup and incident steps. The
+Caddyfile reads `API_UPSTREAM` and `WEB_UPSTREAM` and defaults to localhost.
 
 ## Components
 

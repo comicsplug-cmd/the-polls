@@ -1,0 +1,136 @@
+name: Deploy to AWS
+
+# Builds both container images, pushes them to Amazon ECR, then creates or
+# updates the ECS Fargate stack in deploy/aws/cloudformation.yml. This is the
+# GitHub -> AWS path: no local build or manual image push is required.
+#
+# Required repository variables (Settings -> Secrets and variables -> Actions
+# -> Variables):
+#   AWS_ROLE_ARN       IAM role assumed via GitHub OIDC
+#   AWS_SECRET_ARN     Secrets Manager secret ARN (see docs/AWS-DEPLOY.md)
+#   AWS_REGION         e.g. eu-north-1 (defaults to eu-north-1)
+#   AWS_PROJECT_NAME   optional, defaults to "the-polls"
+#   AWS_STACK_NAME     optional, defaults to "the-polls"
+#   AWS_DOMAIN_NAME    optional custom hostname, e.g. polls.example.com
+#   AWS_CERTIFICATE_ARN optional ACM certificate ARN for that hostname
+#
+# The first run creates the ECR repositories, image, ECS cluster, ALB and EFS
+# volume. Later runs push fresh images and force a new ECS deployment.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "server/**"
+      - "web/**"
+      - "data/**"
+      - "deploy/aws/**"
+      - ".github/workflows/aws-deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: aws-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Stay dormant until the AWS wiring exists, so the first push does not fail.
+    if: ${{ vars.AWS_ROLE_ARN != '' && vars.AWS_SECRET_ARN != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'eu-north-1' }}
+      PROJECT_NAME: ${{ vars.AWS_PROJECT_NAME || 'the-polls' }}
+      STACK_NAME: ${{ vars.AWS_STACK_NAME || 'the-polls' }}
+      SECRET_ARN: ${{ vars.AWS_SECRET_ARN }}
+      DOMAIN_NAME: ${{ vars.AWS_DOMAIN_NAME }}
+      CERTIFICATE_ARN: ${{ vars.AWS_CERTIFICATE_ARN }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Resolve account and registry
+        run: |
+          ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+          echo "ACCOUNT_ID=$ACCOUNT_ID" >> "$GITHUB_ENV"
+          echo "REGISTRY=$ACCOUNT_ID.dkr.ecr.${AWS_REGION}.amazonaws.com" >> "$GITHUB_ENV"
+
+      - name: Ensure ECR repositories exist
+        run: |
+          for repo in "$PROJECT_NAME/api" "$PROJECT_NAME/web"; do
+            if ! aws ecr describe-repositories --repository-names "$repo" >/dev/null 2>&1; then
+              aws ecr create-repository \
+                --repository-name "$repo" \
+                --image-tag-mutability MUTABLE >/dev/null
+              aws ecr put-lifecycle-policy \
+                --repository-name "$repo" \
+                --lifecycle-policy-text '{"rules":[{"rulePriority":1,"selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":10},"action":{"type":"expire"}}]}' >/dev/null
+            fi
+          done
+
+      - name: Log in to ECR
+        run: |
+          aws ecr get-login-password --region "$AWS_REGION" \
+            | docker login --username AWS --password-stdin "$REGISTRY"
+
+      - name: Build and push API image
+        run: |
+          IMAGE="$REGISTRY/$PROJECT_NAME/api"
+          docker build -f server/Dockerfile -t "$IMAGE:latest" -t "$IMAGE:${{ github.sha }}" .
+          docker push "$IMAGE:latest"
+          docker push "$IMAGE:${{ github.sha }}"
+
+      - name: Build and push web image
+        run: |
+          IMAGE="$REGISTRY/$PROJECT_NAME/web"
+          docker build \
+            -f web/Dockerfile \
+            --build-arg API_PROXY_TARGET=http://api:8080 \
+            -t "$IMAGE:latest" \
+            -t "$IMAGE:${{ github.sha }}" \
+            web
+          docker push "$IMAGE:latest"
+          docker push "$IMAGE:${{ github.sha }}"
+
+      - name: Deploy CloudFormation stack
+        run: |
+          OVERRIDES="ProjectName=$PROJECT_NAME SecretArn=$SECRET_ARN"
+          if [ -n "$DOMAIN_NAME" ]; then
+            OVERRIDES="$OVERRIDES DomainName=$DOMAIN_NAME"
+          fi
+          if [ -n "$CERTIFICATE_ARN" ]; then
+            OVERRIDES="$OVERRIDES CertificateArn=$CERTIFICATE_ARN"
+          fi
+          aws cloudformation deploy \
+            --stack-name "$STACK_NAME" \
+            --template-file deploy/aws/cloudformation.yml \
+            --capabilities CAPABILITY_IAM \
+            --parameter-overrides $OVERRIDES \
+            --no-fail-on-empty-changeset
+
+      - name: Force new ECS deployment
+        run: |
+          aws ecs update-service \
+            --cluster "$PROJECT_NAME" \
+            --service "$PROJECT_NAME-api" \
+            --force-new-deployment >/dev/null
+          aws ecs update-service \
+            --cluster "$PROJECT_NAME" \
+            --service "$PROJECT_NAME-web" \
+            --force-new-deployment >/dev/null
+
+      - name: Wait for services to stabilize
+        run: |
+          aws ecs wait services-stable \
+            --cluster "$PROJECT_NAME" \
+            --services "$PROJECT_NAME-api" "$PROJECT_NAME-web"

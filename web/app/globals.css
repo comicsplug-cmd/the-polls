@@ -20,7 +20,26 @@ a { color: inherit; }
 button, input, select { font: inherit; }
 button, a, input, select { -webkit-tap-highlight-color: transparent; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #bf8051; outline-offset: 3px; }
-.site-shell { min-height: 100vh; overflow: hidden; }
+.site-shell { position: relative; isolation: isolate; min-height: 100vh; overflow: hidden; }
+
+/* Persistent "NOT INEC" background watermark on every page.
+   Fixed to the viewport so it stays visible while scrolling, painted behind
+   all page content (negative z-index inside the isolated .site-shell stack). */
+.not-inec-watermark {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iMzIwIiB2aWV3Qm94PSIwIDAgNjQwIDMyMCI+CiAgPGcgZmlsbD0iIzllNDMzYSIgZm9udC1mYW1pbHk9IkFyaWFsLCBIZWx2ZXRpY2EsIHNhbnMtc2VyaWYiIGZvbnQtd2VpZ2h0PSI5MDAiIGZvbnQtc2l6ZT0iNTgiIGxldHRlci1zcGFjaW5nPSI0IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj4KICAgIDx0ZXh0IHg9IjE2MCIgeT0iMTIwIiB0cmFuc2Zvcm09InJvdGF0ZSgtMjQgMTYwIDEyMCkiPk5PVCBJTkVDPC90ZXh0PgogICAgPHRleHQgeD0iNDgwIiB5PSIyODAiIHRyYW5zZm9ybT0icm90YXRlKC0yNCA0ODAgMjgwKSI+Tk9UIElORUM8L3RleHQ+CiAgPC9nPgo8L3N2Zz4K");
+  background-repeat: repeat;
+  background-position: center;
+  background-size: 640px 320px;
+  opacity: 0.16;
+}
+
+@media (max-width: 640px) {
+  .not-inec-watermark { background-size: 420px 210px; opacity: 0.19; }
+}
 .wrap { width: min(1140px, calc(100% - 64px)); margin-inline: auto; }
 .site-header { height: 76px; padding: 0 max(32px, calc((100vw - 1140px)/2)); border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 2; background: var(--paper); }
 .brand { display: inline-flex; gap: 11px; align-items: center; text-decoration: none; color: var(--green-deep); letter-spacing: .11em; font-size: 12px; font-weight: 700; line-height: 1.15; }
