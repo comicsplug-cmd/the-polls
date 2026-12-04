@@ -91,6 +91,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .section-heading .eyebrow { margin-bottom: 8px; }
 .heading-note { max-width: 392px; margin: 0 0 4px; color: var(--muted); font-size: 11px; }
 .poll-grid { margin-top: 30px; display: grid; grid-template-columns: 1.2fr 1fr .75fr; gap: 14px; align-items: stretch; }
+.poll-grid-featured { grid-template-columns: minmax(0, 1fr); }
+.poll-grid-featured .poll-card { max-width: 660px; }
+.region-jump { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.region-jump a { padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--green-deep); font: 9px var(--mono); letter-spacing: .08em; text-transform: uppercase; text-decoration: none; }
+.region-jump a:hover { border-color: var(--green-deep); background: #e9e5d9; }
+.poll-section-note { max-width: 640px; margin: 26px 0 0; color: var(--muted); font-size: 10px; line-height: 1.65; }
 .poll-card { min-height: 255px; padding: 22px 23px 18px; border: 1px solid var(--line); display: flex; flex-direction: column; background: rgba(255,255,255,.18); }
 .poll-card-main { background: #ece8dc; }
 .poll-card-top, .poll-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

@@ -8,7 +8,7 @@ export function SiteHeader() {
         <span>THE POLLS<span className="brand-sub">NOT INEC · MOCK POLL</span></span>
       </Link>
       <nav aria-label="Main navigation" className="main-nav">
-        <Link href="/#polls">Polls</Link>
+        <Link href="/#presidential">Polls</Link>
         <Link href="/method">Method</Link>
         <Link href="/find">Find receipt</Link>
         <Link href="/archive">Archive</Link>

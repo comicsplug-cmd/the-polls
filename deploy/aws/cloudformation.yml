@@ -339,8 +339,10 @@ Resources:
               Value: "https://api.paystack.co"
             - Name: PAYSTACK_SYNTHETIC_EMAIL_DOMAIN
               Value: "receipts.invalid"
+            # Read from the secret so the operator controls the console username
+            # as well as the password, without editing this template.
             - Name: ADMIN_USERNAME
-              Value: "admin"
+              ValueFrom: !Sub "${SecretArn}:ADMIN_USERNAME::"
             - Name: PAYSTACK_FEE_PASS_THROUGH_CONFIRMED
               Value: "false"
             - Name: PAID_POLLING_ENABLED

@@ -286,6 +286,12 @@ curl -fsS https://thepolls.site/api/health/ready
 
 ## Operations
 
+- **Change the console username and password:** run
+  `./scripts/set-admin-credentials.sh`. It prompts for both, hashes the password
+  with the API binary, writes them into the `the-polls/app` secret and forces a
+  new ECS deployment. Both values live in the secret, so no template edit or
+  redeploy of the stack is needed. The console is not linked from the site and
+  is disallowed in `robots.txt`.
 - **Logs:** `aws logs tail /ecs/the-polls/api --follow`
 - **Force a redeploy:** `aws ecs update-service --cluster the-polls --service the-polls-api --force-new-deployment`
 - **Backups:** the SQLite file lives on EFS. Enable AWS Backup for the file
