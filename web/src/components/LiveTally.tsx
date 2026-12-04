@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ShareResult } from "@/components/ShareResult";
+import { leadersOf, sharePercent, sortTally } from "@/lib/tally";
 
 type Tally = {
   election: string;
@@ -10,13 +12,12 @@ type Tally = {
   results: { party: string; name: string; running_mate?: string | null; total: number }[];
 };
 
-export function LiveTally({ slug, initial, live, compact = false }: { slug: string; initial: Tally | null; live: boolean; compact?: boolean }) {
+export function LiveTally({ slug, initial, compact = false }: { slug: string; initial: Tally | null; compact?: boolean }) {
   const [tally, setTally] = useState(initial);
   const [updated, setUpdated] = useState(false);
   const headingId = `tally-heading-${slug.replace(/[^a-z0-9-]/gi, "-")}`;
 
   useEffect(() => {
-    if (!live) return;
     let stillMounted = true;
     const refresh = async () => {
       try {
@@ -29,13 +30,12 @@ export function LiveTally({ slug, initial, live, compact = false }: { slug: stri
     };
     const timer = window.setInterval(refresh, 30_000);
     return () => { stillMounted = false; window.clearInterval(timer); };
-  }, [slug, live]);
+  }, [slug]);
 
   if (!tally) return <p className="muted">Standings are temporarily unavailable.</p>;
 
-  const sorted = [...tally.results].sort((a, b) => b.total - a.total || a.party.localeCompare(b.party));
-  const topTotal = sorted[0]?.total || 0;
-  const leaders = topTotal > 0 ? sorted.filter((row) => row.total === topTotal) : [];
+  const sorted = sortTally(tally.results);
+  const leaders = leadersOf(sorted);
   const shown = compact ? sorted.slice(0, 4) : sorted;
   const hiddenCount = sorted.length - shown.length;
 
@@ -48,7 +48,7 @@ export function LiveTally({ slug, initial, live, compact = false }: { slug: stri
       {tally.total_counted === 0 ? <p className="empty-tally">No ballots counted yet. Verified payments will appear here.</p> : null}
       {shown.length ? <ol className="tally-list" aria-label="Candidate standings">
         {shown.map((row) => {
-          const share = tally.total_counted ? Math.round((row.total / tally.total_counted) * 100) : 0;
+          const share = sharePercent(row.total, tally.total_counted);
           const isLeader = leaders.some((leader) => leader.party === row.party);
           return (
             <li className={`tally-row ${isLeader ? "tally-row-leader" : ""}`} key={row.party}>
@@ -66,6 +66,7 @@ export function LiveTally({ slug, initial, live, compact = false }: { slug: stri
         })}
       </ol> : <p className="empty-tally">Candidate standings will appear once the roster is published.</p>}
       {compact && hiddenCount > 0 ? <p className="tally-more">Showing the top {shown.length} of {sorted.length} tickets</p> : null}
+      {!compact ? <ShareResult title={tally.election} totalCounted={tally.total_counted} rows={sorted} /> : null}
       <p className="tally-caption" aria-live="polite">{tally.preview_only ? "Read-only showcase · no payments or live counts" : updated ? "Updated moments ago" : "Server-rendered count · refreshes every 30 seconds"}</p>
     </section>
   );

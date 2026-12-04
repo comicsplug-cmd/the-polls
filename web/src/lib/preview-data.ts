@@ -1,57 +1,37 @@
-// Read-only Vercel showcase fallback. Keep this in sync with data/seed/elections.json.
-type CandidateTuple = [party: string, name: string, runningMate: string];
+// Offline fallback used when the API is unreachable.
+//
+// This is generated, not hand-written: `web/src/data/elections.json` is the same
+// file the server seeds from, so the fallback roster can never drift from the
+// live one. Regenerate both together rather than editing either by hand.
+import seed from "@/data/elections.json";
 
-const presidentialTickets: CandidateTuple[] = [
-  ["AA", "Rufai Adekunle F Omo-Aje", "Shehu Hussaini"],
-  ["AAC", "Sowore Omoyele", "Magashi Haruna Garba"],
-  ["ADC", "Abubakar Atiku", "Amaechi Chibuike Rotimi"],
-  ["ADP", "Abbas-Bin Aliyu", "Ike Chinazam"],
-  ["APC", "Tinubu Bola Ahmed", "Shettima Kashim"],
-  ["APM", "Makinde Oluseyi Abiodun", "Musa Lawal Daura"],
-  ["APP", "Yusuf Kabiru", "Ofordile Peace Egobia"],
-  ["BP", "Adenuga Sunday", "Mustapha Usman Turaki"],
-  ["DLA", "Adebisi Moses Olusoji", "Abubakar Nafisat Usaku"],
-  ["LP", "Okereke Sunday Chibuzo", "Konto Hajja Bintu"],
-  ["NDC", "Obi Peter Gregory", "Musa Mohammed Rabiu Kwankwaso"],
-  ["NDP", "Okwori Ada Elizabeth Fredrick", "Chukwuemeka Uchenna Anthony"],
-  ["NRM", "Okereke Nkem Esther", "Sulaiman Nasir Muhammed"],
-  ["PDP", "Onor Sandy Ojang", "Umaru Babangida"],
-  ["PRP", "Duke Donald", "Mohammed Sule"],
-  ["SDP", "Adebayo Adewole Ebenezer", "Bugaje Usman Muhammed"],
-  ["YPP", "Agada Peter Ada", "Key Patience Ndidi"],
-  ["ZLP", "Nwanyanwu Daniel Daberechukwu", "Hassan Khalid"],
-];
+type SeedCandidate = { party: string; name: string; running_mate: string | null };
 
-export const previewElections = [
-  {
-    slug: "president-2027",
-    title: "President of Nigeria",
-    region: "Nigeria",
-    election_date: "2027-01-16",
-    open_at: "2026-12-26T00:00:00+01:00",
-    close_at: "2027-01-04T23:59:59+01:00",
-    included: true,
-    roster_status: "pending_final_legal_and_qa",
-    source_url: "https://www.inecnigeria.org/documents/uploads/2026/10/b5af9099-864c-4d5e-924d-e1a2c771c529-final-list-presidential.pdf",
-    source_label: "INEC updated final presidential candidate list",
-    is_open: false,
-    candidates: presidentialTickets.map(([party, name, running_mate], index) => ({ id: index + 1, party, name, running_mate })),
-  },
-  {
-    slug: "rivers-governor-2027",
-    title: "Governor of Rivers State",
-    region: "Rivers State",
-    election_date: "2027-02-06",
-    open_at: "2026-12-26T00:00:00+01:00",
-    close_at: "2027-01-04T23:59:59+01:00",
-    included: false,
-    roster_status: "pending_transcription_and_qa",
-    source_url: "https://www.inecnigeria.org/documents/uploads/2026/10/81d476df-5101-426b-af72-8e493dba1cb2-final-list-rivers-governorship.pdf",
-    source_label: "INEC updated final Rivers governorship candidate list",
-    is_open: false,
-    candidates: [],
-  },
-];
+type SeedElection = {
+  slug: string;
+  title: string;
+  region: string;
+  election_date: string;
+  open_at: string;
+  close_at: string;
+  included: boolean;
+  roster_status: string;
+  source_url: string;
+  source_label: string;
+  candidates: SeedCandidate[];
+};
+
+const elections = seed.elections as SeedElection[];
+
+/**
+ * The fallback is always closed: without the API there is no server clock and
+ * no payment verification, so nothing may be voted on or counted.
+ */
+export const previewElections = elections.map((election) => ({
+  ...election,
+  is_open: false,
+  candidates: election.candidates.map((candidate, index) => ({ id: index + 1, ...candidate })),
+}));
 
 export function previewTally(slug: string) {
   const election = previewElections.find((row) => row.slug === slug);

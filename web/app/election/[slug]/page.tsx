@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Countdown } from "@/components/Countdown";
 import { LiveTally } from "@/components/LiveTally";
 import { VotePanel } from "@/components/VotePanel";
-import { apiConfigured, getConfig, getElection, getTally, formatDate } from "@/lib/api";
+import { getConfig, getElection, getTally, formatDate } from "@/lib/api";
 
 type Candidate = { id: number; party: string; name: string; running_mate?: string | null };
 type Election = { slug: string; title: string; region: string; election_date: string; open_at: string; close_at: string; server_now?: string; included: boolean; roster_status: string; source_url: string; source_label: string; is_open: boolean; demo_mode?: boolean; candidates: Candidate[] };
@@ -48,7 +48,7 @@ export default async function ElectionPage({ params }: { params: Promise<{ slug:
       </section>
 
       <aside className="standings-column" aria-label={`${election.title} standings`}>
-        <LiveTally slug={slug} initial={tally} live={apiConfigured} />
+        <LiveTally slug={slug} initial={tally} />
         <div className="standings-note"><p className="eyebrow">HOW TO READ THIS</p><p>Standings include successfully verified ballots only. A tie is shown when candidates share the top count.</p><Link href="/method">Read the counting method →</Link></div>
       </aside>
     </div>

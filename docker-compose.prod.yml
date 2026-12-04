@@ -1,0 +1,72 @@
+# Standalone production compose for the-polls on AWS EC2.
+#
+#   cp .env.example .env   # fill in secrets (see workspace notes)
+#   docker compose -f docker-compose.prod.yml up -d
+#
+# Images:
+#   BUILD_FROM_SOURCE=true  -> build on the server (needs ~4 GB RAM, add swap)
+#   default                 -> pull prebuilt images from GHCR
+#                              (needs `docker login ghcr.io` if the package is private)
+#
+# Exposes HTTP/HTTPS on 80/443 through Caddy. Caddy obtains and renews the
+# certificate for POLL_DOMAIN automatically once DNS points at this host.
+
+name: the-polls
+
+services:
+  api:
+    image: ${API_IMAGE:-ghcr.io/comicsplug-cmd/the-polls/api:latest}
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      API_BIND: 0.0.0.0:8080
+      DATABASE_URL: "sqlite:///data/polls.sqlite?mode=rwc"
+    volumes:
+      - polls-data:/data
+    expose:
+      - "8080"
+
+  web:
+    image: ${WEB_IMAGE:-ghcr.io/comicsplug-cmd/the-polls/web:latest}
+    build:
+      context: ./web
+      args:
+        API_PROXY_TARGET: http://api:8080
+    restart: unless-stopped
+    environment:
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+      API_SERVER_BASE: http://api:8080/api
+    depends_on:
+      api:
+        condition: service_healthy
+    expose:
+      - "3000"
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["tls"]
+    restart: unless-stopped
+    depends_on:
+      - api
+      - web
+    environment:
+      POLL_DOMAIN: ${POLL_DOMAIN:?set POLL_DOMAIN in .env}
+      API_UPSTREAM: api:8080
+      WEB_UPSTREAM: web:3000
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  polls-data:
+  caddy-data:
+  caddy-config:

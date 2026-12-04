@@ -2,14 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
-
-function normalise(value: string) {
-  const trimmed = value.trim();
-  if (/^pr_[0-9a-fA-F]{32}$/.test(trimmed)) return trimmed.toLowerCase();
-  const upper = trimmed.toUpperCase();
-  if (/^TP26-[0-9A-F]{8}-[0-9A-F]{8}$/.test(upper)) return upper;
-  return null;
-}
+import { normaliseReceiptId } from "@/lib/receipt-id";
 
 export function FindReceipt() {
   const router = useRouter();
@@ -18,7 +11,7 @@ export function FindReceipt() {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const receipt = normalise(value);
+    const receipt = normaliseReceiptId(value);
     if (!receipt) {
       setError("Enter a receipt ID starting pr_, or a ballot code like TP26-1A2B3C4D-5E6F7A8B.");
       return;

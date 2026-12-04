@@ -149,6 +149,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .bar-fill { height: 100%; display: block; background: var(--green); transition: width .3s ease; }
 .tally-row:first-child .bar-fill { background: var(--gold); }
 .tally-caption { margin: 19px 0 0; color: var(--muted); font: 8px var(--mono); }
+.share-result { margin-top: 18px; }
+.share-result .button { width: 100%; }
+.share-note { margin: 7px 0 0; color: var(--muted); font: 8px var(--mono); line-height: 1.5; }
 .candidate-record { padding-top: 37px; }
 .candidate-record .section-heading { align-items: end; }
 .candidate-record .section-heading h2 { font-size: 28px; }

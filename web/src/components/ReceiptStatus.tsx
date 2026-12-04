@@ -2,30 +2,16 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { humanStatus, isTerminalReceiptStatus, receiptStatusLabel } from "@/lib/receipt-status";
 
 type Receipt = { receipt_id: string; ballot_code?: string | null; poll: string; status: string; created_at: string; counted_at?: string | null };
-const labels: Record<string, { title: string; text: string }> = {
-  payment_pending: { title: "Payment not confirmed yet", text: "We are waiting for Paystack to confirm your payment. This page updates automatically." },
-  counted: { title: "Ballot counted", text: "Your verified ballot is included in the live tally." },
-  refund_in_progress: { title: "Refund in progress", text: "This payment could not be counted. A full refund request has been sent to Paystack." },
-  refunded: { title: "Refund processed", text: "Paystack has confirmed that the refund was processed." },
-  refund_needs_attention: { title: "Refund needs attention", text: "The refund request needs follow-up with Paystack. The support team has been alerted." },
-  not_counted: { title: "Ballot not counted", text: "This receipt is not counted. If a payment was completed, a refund request will be tracked here." },
-};
 
-function humanStatus(value?: string | null) {
-  if (!value) return "Checking";
-  const words = value.replaceAll("_", " ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-export function ReceiptStatus({ receiptId, previewOnly = false }: { receiptId: string; previewOnly?: boolean }) {
+export function ReceiptStatus({ receiptId }: { receiptId: string }) {
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [problem, setProblem] = useState<"missing" | "invalid" | null>(null);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    if (previewOnly) return;
     let live = true;
     const refresh = async () => {
       if (!live) return;
@@ -38,7 +24,7 @@ export function ReceiptStatus({ receiptId, previewOnly = false }: { receiptId: s
           setProblem(null);
           setLoaded(true);
           // Terminal states never change; stop fetching and let the page settle.
-          if (["counted", "refunded", "refund_needs_attention", "not_counted"].includes(next.status)) {
+          if (isTerminalReceiptStatus(next.status)) {
             live = false;
           }
         } else if (response.status === 404) {
@@ -56,9 +42,7 @@ export function ReceiptStatus({ receiptId, previewOnly = false }: { receiptId: s
     void refresh();
     const timer = window.setInterval(refresh, 8_000);
     return () => { live = false; window.clearInterval(timer); };
-  }, [receiptId, previewOnly]);
-
-  if (previewOnly) return <section className="receipt-page wrap"><p className="eyebrow">READ-ONLY SHOWCASE</p><h1>Receipts are unavailable in this preview.</h1><p className="receipt-copy">Candidate-blind receipt status is provided by the private API and is not connected to this showcase deployment.</p><Link href="/">Back to The Polls</Link></section>;
+  }, [receiptId]);
 
   if (problem) return <section className="receipt-page wrap">
     <p className="eyebrow">{problem === "invalid" ? "RECEIPT ID NOT RECOGNISED" : "RECEIPT NOT FOUND"}</p>
@@ -76,7 +60,7 @@ export function ReceiptStatus({ receiptId, previewOnly = false }: { receiptId: s
     <p className="receipt-copy">Checking the candidate-blind status of this ballot with the poll server. This page updates automatically.</p>
   </section>;
 
-  const status = receipt ? labels[receipt.status] || labels.not_counted : labels.payment_pending;
+  const status = receiptStatusLabel(receipt?.status);
   return <section className="receipt-page wrap">
     <p className="eyebrow">PRIVATE RECEIPT · CANDIDATE BLIND</p>
     <span className={`receipt-icon ${receipt?.status === "counted" ? "receipt-icon-good" : ""}`} aria-hidden="true">{receipt?.status === "counted" ? "✓" : "…"}</span>

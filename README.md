@@ -24,40 +24,35 @@ Prerequisites: Rust stable, Node.js 20+, and npm.
 
 The preview has election pages and sample tallies; paid checkout stays unavailable until explicitly enabled and configured. Any credential shared in chat should be treated as exposed and replaced before integration. The Paystack secret belongs only in the API process environment.
 
-## Deploy
+## Deploy (AWS only)
 
-Three supported paths, from least to most control.
+Three supported AWS paths, from least to most control. All of them keep the
+SQLite database on a persistent volume: recreating the container without that
+volume loses every ballot.
 
-### 1. Docker Compose on any VPS (recommended)
+### 1. Docker Compose on EC2 (recommended)
 
-Prerequisites: Docker Engine with the Compose plugin, a DNS record pointing at the host, and ports 80/443 open.
+`deploy-aws.sh` at the workspace root launches a `t3.small` in `eu-north-1`,
+installs Docker, clones this repository, uploads `.env`, and starts the stack
+behind Caddy, which terminates HTTPS for `POLL_DOMAIN`.
+
+Prerequisites: an AWS account with EC2 access, a DNS record pointing at the
+instance, and ports 80/443 open.
 
 ```sh
-git clone <repo-url> the-polls && cd the-polls
-cp .env.example .env
-# Fill in PAYSTACK_SECRET_KEY, both HMAC keys, ADMIN_PASSWORD_HASH,
-# ADMIN_SESSION_HMAC_KEY, POLL_DOMAIN, PUBLIC_BASE_URL and API_PUBLIC_URL.
-docker compose --profile tls up -d --build
+./deploy-aws.sh launch     # keypair, security group, instance
+# point your domain's A record at the printed public IP, then
+./deploy-aws.sh deploy     # upload .env, start containers
 ```
 
-`docker compose up -d --build` without the profile runs the API and site on `127.0.0.1:8080` and `127.0.0.1:3000` for a smoke test. The `tls` profile adds Caddy, which obtains and renews certificates for `POLL_DOMAIN`, routes `/api/*` straight to the API, and forwards everything else to Next.js.
+Images are pulled from `ghcr.io/<owner>/<repo>` when published; set
+`BUILD_FROM_SOURCE=true` to compile on the instance instead (the script adds
+4 GB swap for the Rust build).
 
-The SQLite database lives in the `polls-data` volume at `/data/polls.sqlite`. Back it up with the procedure in `docs/OPERATIONS.md`; recreating the container without that volume loses every ballot.
+The SQLite database lives in the `polls-data` volume at `/data/polls.sqlite`.
+Back it up with the procedure in `docs/OPERATIONS.md`.
 
-### 2. Prebuilt images from GHCR
-
-Tag a release (`git tag v0.1.0 && git push --tags`) and the publish workflow pushes:
-
-- `ghcr.io/<owner>/<repo>/api:<tag>`
-- `ghcr.io/<owner>/<repo>/web:<tag>`
-
-The API needs a persistent volume at `/data` and the same environment variables as `.env.example`. The web image needs `API_SERVER_BASE` at run time and is built with `API_PROXY_TARGET` (default `http://api:8080`). This is the shortest path on Fly.io, Render, Railway, or Kubernetes.
-
-### 3. VPS with systemd and Caddy
-
-Use `deploy/the-polls-api.service`, `deploy/the-polls-web.service`, and `deploy/Caddyfile` with a release build of the API. `docs/OPERATIONS.md` covers the hardening, backup, and incident steps. The Caddyfile reads `API_UPSTREAM` and `WEB_UPSTREAM` and defaults to localhost, so it works unchanged for the systemd layout.
-
-### 4. AWS (ECS Fargate + EFS)
+### 2. ECS Fargate + EFS
 
 `deploy/aws/cloudformation.yml` runs the API and web app as two ECS Fargate
 services behind one Application Load Balancer, with the SQLite database on a
@@ -66,13 +61,12 @@ builds, pushes and deploys from GitHub on every push to `main` (no local build).
 See [`docs/AWS-DEPLOY.md`](docs/AWS-DEPLOY.md) for the one-time OIDC, secret,
 TLS and first-deploy steps.
 
-### Preview-only hosting
+### 3. systemd on an EC2 instance
 
-The Next.js app alone can be deployed to Vercel (project root `web/`) as a read-only showcase. Without `API_SERVER_BASE` it serves sample data and disables voting, receipts, and admin actions. That is not the live service: real ballots need the API and its durable SQLite volume.
-
-## Shareable Vercel showcase
-
-The Next.js app is under `web/`. Set that as the Vercel project root. If no `API_SERVER_BASE` is configured, the site serves a clearly labelled, read-only preview from `web/src/lib/preview-data.ts`; voting, receipts, and admin actions are disabled. This mode is suitable for sharing the prototype with friends. It is not the live poll service. A full deployment still needs the Axum API and durable SQLite host from `docs/OPERATIONS.md`, with `API_SERVER_BASE` and `API_PROXY_TARGET` pointing to that HTTPS API. Keep payment credentials on the API host only.
+`deploy/the-polls-api.service`, `deploy/the-polls-web.service` and
+`deploy/Caddyfile` run the release build directly on an instance without
+Docker. `docs/OPERATIONS.md` covers hardening, backup and incident steps. The
+Caddyfile reads `API_UPSTREAM` and `WEB_UPSTREAM` and defaults to localhost.
 
 ## Components
 

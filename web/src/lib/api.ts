@@ -1,7 +1,6 @@
 import { previewElections, previewTally } from "@/lib/preview-data";
 
-export const serverApi = process.env.API_SERVER_BASE || (process.env.VERCEL ? "" : "http://127.0.0.1:8080/api");
-export const apiConfigured = Boolean(serverApi);
+export const serverApi = process.env.API_SERVER_BASE || "http://127.0.0.1:8080/api";
 
 export type PublicConfig = {
   terms_version: string;
@@ -16,12 +15,10 @@ export type PublicConfig = {
 export const PREVIEW_TERMS_VERSION = "2026-11-25-draft";
 
 export async function getConfig(): Promise<PublicConfig> {
-  if (serverApi) {
-    try {
-      const response = await fetch(`${serverApi}/config`, { cache: "no-store" });
-      if (response.ok) return await response.json();
-    } catch { /* Fall through to a locked preview configuration. */ }
-  }
+  try {
+    const response = await fetch(`${serverApi}/config`, { cache: "no-store" });
+    if (response.ok) return await response.json();
+  } catch { /* Fall through to a locked preview configuration. */ }
   return {
     terms_version: PREVIEW_TERMS_VERSION,
     base_amount_kobo: 10_000,
@@ -34,32 +31,26 @@ export async function getConfig(): Promise<PublicConfig> {
 }
 
 export async function getElection(slug: string) {
-  if (serverApi) {
-    try {
-      const response = await fetch(`${serverApi}/elections/${encodeURIComponent(slug)}`, { cache: "no-store" });
-      if (response.ok) return await response.json();
-    } catch { /* Keep the read-only showcase available if the API is offline. */ }
-  }
+  try {
+    const response = await fetch(`${serverApi}/elections/${encodeURIComponent(slug)}`, { cache: "no-store" });
+    if (response.ok) return await response.json();
+  } catch { /* Keep the offline fallback available if the API is offline. */ }
   return previewElections.find((election) => election.slug === slug) || null;
 }
 
 export async function getElections() {
-  if (serverApi) {
-    try {
-      const response = await fetch(`${serverApi}/elections`, { cache: "no-store" });
-      if (response.ok) return await response.json();
-    } catch { /* Use the read-only showcase data while the API is unavailable. */ }
-  }
+  try {
+    const response = await fetch(`${serverApi}/elections`, { cache: "no-store" });
+    if (response.ok) return await response.json();
+  } catch { /* Use the offline fallback data while the API is unavailable. */ }
   return previewElections;
 }
 
 export async function getTally(slug: string) {
-  if (serverApi) {
-    try {
-      const response = await fetch(`${serverApi}/elections/${encodeURIComponent(slug)}/tally`, { cache: "no-store" });
-      if (response.ok) return await response.json();
-    } catch { /* Fall through to a clearly labelled zero-count showcase tally. */ }
-  }
+  try {
+    const response = await fetch(`${serverApi}/elections/${encodeURIComponent(slug)}/tally`, { cache: "no-store" });
+    if (response.ok) return await response.json();
+  } catch { /* Fall through to a clearly labelled zero-count fallback tally. */ }
   return previewTally(slug);
 }
 

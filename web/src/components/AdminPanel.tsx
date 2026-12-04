@@ -8,7 +8,7 @@ type RiskSignal = { poll: string; repeated_device_groups: number; ballots_with_r
 type OverviewElection = { slug: string; title: string; open_at: string; close_at: string; included: number; roster_status: string; force_closed_at?: string | null; counted: number; awaiting_payment: number; refunds: number };
 type Overview = { mode: string; demo_mode: boolean; payments_ready: boolean; launch_gates_complete: boolean; terms_version: string; elections: OverviewElection[] };
 
-export function AdminPanel({ previewOnly = false }: { previewOnly?: boolean }) {
+export function AdminPanel() {
   const [csrf, setCsrf] = useState("");
   const [signedIn, setSignedIn] = useState(false);
   const [username, setUsername] = useState("admin");
@@ -89,8 +89,6 @@ export function AdminPanel({ previewOnly = false }: { previewOnly?: boolean }) {
     try { await call("logout", {}); } catch { /* Clear local admin view even if the network drops. */ }
     setSignedIn(false); setCsrf(""); setRefunds([]); setSignals([]); setLookup(null);
   }
-
-  if (previewOnly) return <section className="admin-page wrap"><p className="eyebrow">READ-ONLY SHOWCASE</p><h1>Operations console</h1><p className="admin-intro">Admin tools are disabled in this Vercel showcase. Payment operations remain on the private API host.</p></section>;
 
   return <section className="admin-page wrap">
     <p className="eyebrow">RESTRICTED AREA · OPERATOR ACCESS</p><h1>Operations console</h1>

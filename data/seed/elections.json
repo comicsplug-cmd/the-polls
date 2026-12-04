@@ -1,5 +1,6 @@
 {
-  "source_checked_at": "2026-11-25",
+  "source_checked_at": "2026-12-03",
+  "source_url": "https://www.inecnigeria.org/press/updated-final-list-of-candidates-for-2027-governorship-election",
   "elections": [
     {
       "slug": "president-2027",
@@ -13,24 +14,2213 @@
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/b5af9099-864c-4d5e-924d-e1a2c771c529-final-list-presidential.pdf",
       "source_label": "INEC updated final presidential candidate list",
       "candidates": [
-        {"party":"AA","name":"Rufai Adekunle F Omo-Aje","running_mate":"Shehu Hussaini"},
-        {"party":"AAC","name":"Sowore Omoyele","running_mate":"Magashi Haruna Garba"},
-        {"party":"ADC","name":"Abubakar Atiku","running_mate":"Amaechi Chibuike Rotimi"},
-        {"party":"ADP","name":"Abbas-Bin Aliyu","running_mate":"Ike Chinazam"},
-        {"party":"APC","name":"Tinubu Bola Ahmed","running_mate":"Shettima Kashim"},
-        {"party":"APM","name":"Makinde Oluseyi Abiodun","running_mate":"Musa Lawal Daura"},
-        {"party":"APP","name":"Yusuf Kabiru","running_mate":"Ofordile Peace Egobia"},
-        {"party":"BP","name":"Adenuga Sunday","running_mate":"Mustapha Usman Turaki"},
-        {"party":"DLA","name":"Adebisi Moses Olusoji","running_mate":"Abubakar Nafisat Usaku"},
-        {"party":"LP","name":"Okereke Sunday Chibuzo","running_mate":"Konto Hajja Bintu"},
-        {"party":"NDC","name":"Obi Peter Gregory","running_mate":"Musa Mohammed Rabiu Kwankwaso"},
-        {"party":"NDP","name":"Okwori Ada Elizabeth Fredrick","running_mate":"Chukwuemeka Uchenna Anthony"},
-        {"party":"NRM","name":"Okereke Nkem Esther","running_mate":"Sulaiman Nasir Muhammed"},
-        {"party":"PDP","name":"Onor Sandy Ojang","running_mate":"Umaru Babangida"},
-        {"party":"PRP","name":"Duke Donald","running_mate":"Mohammed Sule"},
-        {"party":"SDP","name":"Adebayo Adewole Ebenezer","running_mate":"Bugaje Usman Muhammed"},
-        {"party":"YPP","name":"Agada Peter Ada","running_mate":"Key Patience Ndidi"},
-        {"party":"ZLP","name":"Nwanyanwu Daniel Daberechukwu","running_mate":"Hassan Khalid"}
+        {
+          "party": "AA",
+          "name": "Rufai Adekunle F Omo-Aje",
+          "running_mate": "Shehu Hussaini"
+        },
+        {
+          "party": "AAC",
+          "name": "Sowore Omoyele",
+          "running_mate": "Magashi Haruna Garba"
+        },
+        {
+          "party": "ADC",
+          "name": "Abubakar Atiku",
+          "running_mate": "Amaechi Chibuike Rotimi"
+        },
+        {
+          "party": "ADP",
+          "name": "Abbas-Bin Aliyu",
+          "running_mate": "Ike Chinazam"
+        },
+        {
+          "party": "APC",
+          "name": "Tinubu Bola Ahmed",
+          "running_mate": "Shettima Kashim"
+        },
+        {
+          "party": "APM",
+          "name": "Makinde Oluseyi Abiodun",
+          "running_mate": "Musa Lawal Daura"
+        },
+        {
+          "party": "APP",
+          "name": "Yusuf Kabiru",
+          "running_mate": "Ofordile Peace Egobia"
+        },
+        {
+          "party": "BP",
+          "name": "Adenuga Sunday",
+          "running_mate": "Mustapha Usman Turaki"
+        },
+        {
+          "party": "DLA",
+          "name": "Adebisi Moses Olusoji",
+          "running_mate": "Abubakar Nafisat Usaku"
+        },
+        {
+          "party": "LP",
+          "name": "Okereke Sunday Chibuzo",
+          "running_mate": "Konto Hajja Bintu"
+        },
+        {
+          "party": "NDC",
+          "name": "Obi Peter Gregory",
+          "running_mate": "Musa Mohammed Rabiu Kwankwaso"
+        },
+        {
+          "party": "NDP",
+          "name": "Okwori Ada Elizabeth Fredrick",
+          "running_mate": "Chukwuemeka Uchenna Anthony"
+        },
+        {
+          "party": "NRM",
+          "name": "Okereke Nkem Esther",
+          "running_mate": "Sulaiman Nasir Muhammed"
+        },
+        {
+          "party": "PDP",
+          "name": "Onor Sandy Ojang",
+          "running_mate": "Umaru Babangida"
+        },
+        {
+          "party": "PRP",
+          "name": "Duke Donald",
+          "running_mate": "Mohammed Sule"
+        },
+        {
+          "party": "SDP",
+          "name": "Adebayo Adewole Ebenezer",
+          "running_mate": "Bugaje Usman Muhammed"
+        },
+        {
+          "party": "YPP",
+          "name": "Agada Peter Ada",
+          "running_mate": "Key Patience Ndidi"
+        },
+        {
+          "party": "ZLP",
+          "name": "Nwanyanwu Daniel Daberechukwu",
+          "running_mate": "Hassan Khalid"
+        }
+      ]
+    },
+    {
+      "slug": "abia-governor-2027",
+      "title": "Governor of Abia State",
+      "region": "Abia State",
+      "election_date": "2027-02-06",
+      "open_at": "2026-12-26T00:00:00+01:00",
+      "close_at": "2027-01-04T23:59:59+01:00",
+      "included": true,
+      "roster_status": "ready",
+      "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/6ee29a2b-0c92-480e-b469-a457351c499d-final-list-abia-governorship.pdf",
+      "source_label": "INEC final list of candidates — Abia governorship",
+      "candidates": [
+        {
+          "party": "AAC",
+          "name": "Umezurike Doris Uzumma",
+          "running_mate": "Chionye Nnabugwu Chukwudi"
+        },
+        {
+          "party": "ADC",
+          "name": "Kalu Kalu Agu",
+          "running_mate": "Alozie Ogadinma Darlington"
+        },
+        {
+          "party": "ADP",
+          "name": "Ikechukwu George Nwachukwu",
+          "running_mate": "Obasi Rossy Emmanuel"
+        },
+        {
+          "party": "APC",
+          "name": "Opah Eric Chinemeucheya",
+          "running_mate": "Egbe Godswill Agu"
+        },
+        {
+          "party": "APGA",
+          "name": "Ijioma Uchechukwu Charles",
+          "running_mate": "Ehiemere Augustine Chinonye"
+        },
+        {
+          "party": "APM",
+          "name": "Umunnah Victor Jireh",
+          "running_mate": "Nwosu Emmanuella Nnenna"
+        },
+        {
+          "party": "APP",
+          "name": "Ijioma Nwokoro Ijioma",
+          "running_mate": "Nwoloki Lucky Eze"
+        },
+        {
+          "party": "LP",
+          "name": "Otti Alex Chioma",
+          "running_mate": "Emetu Ikechukwu Lekwachi"
+        },
+        {
+          "party": "NDP",
+          "name": "Leo Onyekwere",
+          "running_mate": "Uchenna Oleh"
+        },
+        {
+          "party": "NNPP",
+          "name": "Anthony Kelechi Apugo",
+          "running_mate": "Nwokoji Chris Nwaobilor"
+        },
+        {
+          "party": "NRM",
+          "name": "Jerry Jerry",
+          "running_mate": "Nathaniel Ngozi Oyedia"
+        },
+        {
+          "party": "PDP",
+          "name": "Anosike Kelechi",
+          "running_mate": "Amah Abraham Nnanna"
+        },
+        {
+          "party": "SDP",
+          "name": "Obasi Uba Ekeagbara",
+          "running_mate": "Atuzie Loveday"
+        },
+        {
+          "party": "ZLP",
+          "name": "Onukwue Prince Chibunna",
+          "running_mate": "Abalogu Doris Odochi"
+        }
+      ]
+    },
+    {
+      "slug": "adamawa-governor-2027",
+      "title": "Governor of Adamawa State",
+      "region": "Adamawa State",
+      "election_date": "2027-02-06",
+      "open_at": "2026-12-26T00:00:00+01:00",
+      "close_at": "2027-01-04T23:59:59+01:00",
+      "included": true,
+      "roster_status": "ready",
+      "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/424e2528-6aa2-452f-a551-9c9a9c055a4d-final-list-adamawa-governorship.pdf",
+      "source_label": "INEC final list of candidates — Adamawa governorship",
+      "candidates": [
+        {
+          "party": "A",
+          "name": "Cholli Yahaya",
+          "running_mate": "Yunusa Peter"
+        },
+        {
+          "party": "AA",
+          "name": "Dawa Philip B",
+          "running_mate": "Abdulkadir Mohammed"
+        },
+        {
+          "party": "AAC",
+          "name": "Hussaini Sulaiman Tahir",
+          "running_mate": "Calvin Yusuf Pelene"
+        },
+        {
+          "party": "ADC",
+          "name": "Modibbo Hammantukur",
+          "running_mate": "Ribadu Aguwa Kevin Iliya"
+        },
+        {
+          "party": "ADP",
+          "name": "Umaru Babangida Bajabure",
+          "running_mate": "Zakariya Suzana"
+        },
+        {
+          "party": "APC",
+          "name": "Aminu Ahmed Galadima",
+          "running_mate": "Usman Adamu Dali Kamale"
+        },
+        {
+          "party": "APGA",
+          "name": "Bashir Suleiman Alhaji",
+          "running_mate": "Leneke Elliot Jesmiel"
+        },
+        {
+          "party": "APP",
+          "name": "Aliyu Suleiman",
+          "running_mate": "Emmanuel Ibrahim"
+        },
+        {
+          "party": "DLA",
+          "name": "Tame Vadlya Tizhe",
+          "running_mate": "Ali Amina Muhammad"
+        },
+        {
+          "party": "LP",
+          "name": "Ishaku Elisha Cliff",
+          "running_mate": "Jauro Faruk Sanusi"
+        },
+        {
+          "party": "NDC",
+          "name": "Dahiru Aishatu Ahmed",
+          "running_mate": "Dominic Emmanuel Mapeo"
+        },
+        {
+          "party": "NNPP",
+          "name": "Bundi Ahmadu Pius",
+          "running_mate": "Umar Abubakar"
+        },
+        {
+          "party": "NRM",
+          "name": "Samuel Faith Monday",
+          "running_mate": "Usman Hassan"
+        },
+        {
+          "party": "PDP",
+          "name": "Vunobolki Maurice Michael",
+          "running_mate": "Wambai Abubakar Mahmud"
+        },
+        {
+          "party": "SDP",
+          "name": "Nathaniel Christopher Osim",
+          "running_mate": "Rufai Ahmad"
+        },
+        {
+          "party": "YPP",
+          "name": "Theman Wafarninyi",
+          "running_mate": "Abba Ahmed Sudi"
+        },
+        {
+          "party": "ZLP",
+          "name": "Alahirah Maimako",
+          "running_mate": "Adamu Abdullahi"
+        }
+      ]
+    },
+    {
+      "slug": "akwa-ibom-governor-2027",
+      "title": "Governor of Akwa Ibom State",
+      "region": "Akwa Ibom State",
+      "election_date": "2027-02-06",
+      "open_at": "2026-12-26T00:00:00+01:00",
+      "close_at": "2027-01-04T23:59:59+01:00",
+      "included": true,
+      "roster_status": "ready",
+      "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/4e31eae9-3721-421d-8ccc-f8c02f3eb62a-final-list-akwa-ibom-governorship.pdf",
+      "source_label": "INEC final list of candidates — Akwa Ibom governorship",
+      "candidates": [
+        {
+          "party": "A",
+          "name": "Akpan Ignatius Cyril",
+          "running_mate": "Essien Mfon Bassey"
+        },
+        {
+          "party": "AA",
+          "name": "Otong Edidiong Effiong",
+          "running_mate": "Etto Maikhael Bassey"
+        },
+        {
+          "party": "AAC",
+          "name": "Udoh Stephen Mfon",
+          "running_mate": "Anthony Emem Frank"
+        },
+        {
+          "party": "ADC",
+          "name": "John James Akpanudoedehe",
+          "running_mate": "Nsien Mkpombuk Tommy"
+        },
+        {
+          "party": "ADP",
+          "name": "Archibong Inimbom Nsikak",
+          "running_mate": "Ekerette Solomon"
+        },
+        {
+          "party": "APC",
+          "name": "Eno Umo Bassey",
+          "running_mate": "Eyakenyi Akon Etim"
+        },
+        {
+          "party": "APGA",
+          "name": "Jimmy Stella Monday",
+          "running_mate": "Akpaetor Augustine Augustine"
+        },
+        {
+          "party": "APM",
+          "name": "Udokpan Nsidibe Sampson",
+          "running_mate": "Uttah Udoibe Idorcnyin"
+        },
+        {
+          "party": "APP",
+          "name": "Umoh Emem",
+          "running_mate": "Nene Okon Ekpo"
+        },
+        {
+          "party": "BP",
+          "name": "Ekpenyong Akaninyene Efiong",
+          "running_mate": "Ufot Akaninyene Sunday"
+        },
+        {
+          "party": "DLA",
+          "name": "Akpan Jeremiah Udoh",
+          "running_mate": "Afahameh Effiong Okon"
+        },
+        {
+          "party": "LP",
+          "name": "Mbaba Michael Bush",
+          "running_mate": "Mathew Salome Ignatius"
+        },
+        {
+          "party": "NDC",
+          "name": "Enyong Michael Okon",
+          "running_mate": "Owoh Nnamdie Brown"
+        },
+        {
+          "party": "NDP",
+          "name": "Akpan Michael Udo",
+          "running_mate": "Orok Asuquo Ekpeyong"
+        },
+        {
+          "party": "NNPP",
+          "name": "Inemesit Edem Akpan",
+          "running_mate": "Okodi Josephine Ntukenyin"
+        },
+        {
+          "party": "NRM",
+          "name": "Ekong Mfon Udo",
+          "running_mate": "James Abraham Okon"
+        },
+        {
+          "party": "PDP",
+          "name": "Brownson Ibanga Akpan",
+          "running_mate": "Jonathan Philomena Joe"
+        },
+        {
+          "party": "PRP",
+          "name": "George Mfonobong Edet",
+          "running_mate": "Bassey Samuel Emmanuel Jimmy"
+        },
+        {
+          "party": "SDP",
+          "name": "Effiong Asuomo Rosemary",
+          "running_mate": "Bassey-Esang Eti Effiong"
+        },
+        {
+          "party": "ZLP",
+          "name": "Umo Blessing Okon",
+          "running_mate": "Ebienang Bassey Udo"
+        }
+      ]
+    },
+    {
+      "slug": "bauchi-governor-2027",
+      "title": "Governor of Bauchi State",
+      "region": "Bauchi State",
+      "election_date": "2027-02-06",
+      "open_at": "2026-12-26T00:00:00+01:00",
+      "close_at": "2027-01-04T23:59:59+01:00",
+      "included": true,
+      "roster_status": "ready",
+      "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/0232173a-20f9-473d-a56a-ae0492d8169d-final-list-bauchi-governorship.pdf",
+      "source_label": "INEC final list of candidates — Bauchi governorship",
+      "candidates": [
+        {
+          "party": "AA",
+          "name": "Zubairu Musa",
+          "running_mate": "Buba Shehu"
+        },
+        {
+          "party": "AAC",
+          "name": "Adamu Abdullahi",
+          "running_mate": "Imam Shehu"
+        },
+        {
+          "party": "ADC",
+          "name": "Halliru Dauda Jika",
+          "running_mate": "Sama'Ila Mohammed Kabir"
+        },
+        {
+          "party": "ADP",
+          "name": "Shehu Jinda Yunusa",
+          "running_mate": "Muhammad Badia Lawan"
+        },
+        {
+          "party": "APC",
+          "name": "Abubakar Mohammed",
+          "running_mate": "Abdullahi Mustapha Farouk"
+        },
+        {
+          "party": "APGA",
+          "name": "Naziru Usman",
+          "running_mate": "Aminu Mohammed Kabiru"
+        },
+        {
+          "party": "APM",
+          "name": "Adamu Yakubu",
+          "running_mate": "Babamaji Mahmood"
+        },
+        {
+          "party": "APP",
+          "name": "Abdulhamid Kabiru Shuwa",
+          "running_mate": "Yunusa Mamuda"
+        },
+        {
+          "party": "LP",
+          "name": "Aliyu Idris Muhammad",
+          "running_mate": "Samako Yilkat"
+        },
+        {
+          "party": "NDC",
+          "name": "Kashim Ibrahim Muhammad",
+          "running_mate": "Tata Alhaji"
+        },
+        {
+          "party": "NDP",
+          "name": "Haruna Muhammad Ningi",
+          "running_mate": "Shehu Usman Abdu"
+        },
+        {
+          "party": "NNPP",
+          "name": "Shuaibu Ahmed",
+          "running_mate": "Abubakar Garba Zakari"
+        },
+        {
+          "party": "NRM",
+          "name": "Zaharaddin Muhammad",
+          "running_mate": "Muhammad Umar Kabiru"
+        },
+        {
+          "party": "PDP",
+          "name": "Adamu Usman Ahmed",
+          "running_mate": "Alin Bababa Abdulkadir"
+        },
+        {
+          "party": "PRP",
+          "name": "Umar Shehu Buba",
+          "running_mate": "Aliyu Tijjani Mohammed"
+        },
+        {
+          "party": "SDP",
+          "name": "Dauda Ayuba Katagum",
+          "running_mate": "Laminu Rabiu"
+        },
+        {
+          "party": "YPP",
+          "name": "Aliyu Umar A.g",
+          "running_mate": "Bello Buhari"
+        },
+        {
+          "party": "ZLP",
+          "name": "Babageidam Lami",
+          "running_mate": "Aliyu Shafiu Garba"
+        }
+      ]
+    },
+    {
+      "slug": "benue-governor-2027",
+      "title": "Governor of Benue State",
+      "region": "Benue State",
+      "election_date": "2027-02-06",
+      "open_at": "2026-12-26T00:00:00+01:00",
+      "close_at": "2027-01-04T23:59:59+01:00",
+      "included": true,
+      "roster_status": "ready",
+      "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/49a4fc1e-6899-450c-bc1f-0388cd9bc963-final-list-benue-governorship.pdf",
+      "source_label": "INEC final list of candidates — Benue governorship",
+      "candidates": [
+        {
+          "party": "A",
+          "name": "Egbe Benson Ijachi",
+          "running_mate": "Ikpeme John"
+        },
+        {
+          "party": "ADC",
+          "name": "Hembe Iorwase Herman",
+          "running_mate": "Abba John Abba"
+        },
+        {
+          "party": "ADP",
+          "name": "Nyibiam Kwaghshir",
+          "running_mate": "Abu Adanu"
+        },
+        {
+          "party": "APC",
+          "name": "Alia Hyacinth Iormem",
+          "running_mate": "Ode Samuel"
+        },
+        {
+          "party": "APM",
+          "name": "Adagba D. Iorhen",
+          "running_mate": "Alade Ojonugwa Martha"
+        },
+        {
+          "party": "APP",
+          "name": "Ujah Mercy Engole",
+          "running_mate": "Gwanger Samuel Kavnen"
+        },
+        {
+          "party": "DLA",
+          "name": "Ochenehi Dominic",
+          "running_mate": "Omeji Ochoechi"
+        },
+        {
+          "party": "LP",
+          "name": "Byuan Mathias Terwase",
+          "running_mate": "Obetta Juliana"
+        },
+        {
+          "party": "NDC",
+          "name": "Shija Terhemba",
+          "running_mate": "Edoh Raymond"
+        },
+        {
+          "party": "NDP",
+          "name": "Ochigbo Matthew Sunday",
+          "running_mate": "Ako Toyila Isaac"
+        },
+        {
+          "party": "NRM",
+          "name": "Wombo Terese Paul",
+          "running_mate": "Ogbu Pius Ogbu"
+        },
+        {
+          "party": "PDP",
+          "name": "Aondoakaa Michael Kaase",
+          "running_mate": "Ogbenjuwa Oyije"
+        },
+        {
+          "party": "PRP",
+          "name": "Chenge Roseline Ada",
+          "running_mate": "Ibu Emmanuel Gwaza"
+        },
+        {
+          "party": "SDP",
+          "name": "Hon Sebastine Tartenger",
+          "running_mate": "Oga Margaret"
+        },
+        {
+          "party": "ZLP",
+          "name": "Ogbe Simon Ocheme",
+          "running_mate": "Gboko Robert"
+        }
+      ]
+    },
+    {
+      "slug": "borno-governor-2027",
+      "title": "Governor of Borno State",
+      "region": "Borno State",
+      "election_date": "2027-02-06",
+      "open_at": "2026-12-26T00:00:00+01:00",
+      "close_at": "2027-01-04T23:59:59+01:00",
+      "included": true,
+      "roster_status": "ready",
+      "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/41f71265-9e74-42cd-be55-5733d4e4342f-final-list-borno-governorship.pdf",
+      "source_label": "INEC final list of candidates — Borno governorship",
+      "candidates": [
+        {
+          "party": "A",
+          "name": "Musa Mohammed Buni",
+          "running_mate": "Ramatu Maina Mohammed"
+        },
+        {
+          "party": "ADC",
+          "name": "Babagana Buhari",
+          "running_mate": "Biu Abdulmalik Bulama"
+        },
+        {
+          "party": "ADP",
+          "name": "Monguno Rufai Alhaji",
+          "running_mate": "Abdullahi Fatima Umar"
+        },
+        {
+          "party": "APC",
+          "name": "Gubio Alhaji Mustapha",
+          "running_mate": "Isa Ali Abdullahi"
+        },
+        {
+          "party": "APM",
+          "name": "Ahmad Tijjani Isah",
+          "running_mate": "Bala Usman"
+        },
+        {
+          "party": "APP",
+          "name": "Garga Bukar",
+          "running_mate": "Musa Karub Jidda"
+        },
+        {
+          "party": "LP",
+          "name": "Konto Umar",
+          "running_mate": "Mamman Habu"
+        },
+        {
+          "party": "NDC",
+          "name": "Ibrahim Sanusi Kashim",
+          "running_mate": "Ali Bala Abubakar"
+        },
+        {
+          "party": "NNPP",
+          "name": "Muhammad Bukar",
+          "running_mate": "Ahmodu Sheriff"
+        },
+        {
+          "party": "NRM",
+          "name": "Mustapha Umar Mustapha",
+          "running_mate": "Mohammed Isah Biu"
+        },
+        {
+          "party": "PDP",
+          "name": "Abba-Gana Ibrahim Baba",
+          "running_mate": "Mustapha Aliyu Maina Ibrahim"
+        },
+        {
+          "party": "SDP",
+          "name": "Abba Alhaji Modu",
+          "running_mate": "Usman Abubakar Maikobi"
+        },
+        {
+          "party": "ZLP",
+          "name": "Abdulhakeem Muhammad",
+          "running_mate": "Sulum Adam Modu"
+        }
+      ]
+    },
+    {
+      "slug": "cross-river-governor-2027",
+      "title": "Governor of Cross River State",
+      "region": "Cross River State",
+      "election_date": "2027-02-06",
+      "open_at": "2026-12-26T00:00:00+01:00",
+      "close_at": "2027-01-04T23:59:59+01:00",
+      "included": true,
+      "roster_status": "ready",
+      "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/c9b7e238-7a10-40ba-9e27-633b4397d136-final-list-cross-river-governorship.pdf",
+      "source_label": "INEC final list of candidates — Cross River governorship",
+      "candidates": [
+        {
+          "party": "AA",
+          "name": "Ali Patrick",
+          "running_mate": "Ashipu Joseph Agaba"
+        },
+        {
+          "party": "ADC",
+          "name": "Nkoyo Toyo",
+          "running_mate": "Magam Dino Ntul"
+        },
+        {
+          "party": "ADP",
+          "name": "Joelyne Ita Hogan-Bassey",
+          "running_mate": "Obeten Etta Onen"
+        },
+        {
+          "party": "APC",
+          "name": "Otu Bassey Edet",
+          "running_mate": "Odey Peter Agbe"
+        },
+        {
+          "party": "APM",
+          "name": "Esege Ntami Nkanu",
+          "running_mate": "Umeren Prince Emmanuel"
+        },
+        {
+          "party": "APP",
+          "name": "Nya Basil Bassey",
+          "running_mate": "Oshaka Mathias Egba"
+        },
+        {
+          "party": "LP",
+          "name": "Obu Ogar Osim",
+          "running_mate": "Unoh Ikoh"
+        },
+        {
+          "party": "NDC",
+          "name": "Odey John Upan",
+          "running_mate": "Archibong Stella Charles"
+        },
+        {
+          "party": "NRM",
+          "name": "Chigbe Chioma Vivian",
+          "running_mate": "Etim Offiong Effiong"
+        },
+        {
+          "party": "PDP",
+          "name": "Archibong Arthur Javis",
+          "running_mate": "Eba Alphonsus Ogar"
+        }
+      ]
+    },
+    {
+      "slug": "delta-governor-2027",
+      "title": "Governor of Delta State",
+      "region": "Delta State",
+      "election_date": "2027-02-06",
+      "open_at": "2026-12-26T00:00:00+01:00",
+      "close_at": "2027-01-04T23:59:59+01:00",
+      "included": true,
+      "roster_status": "ready",
+      "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/97bcd644-ef9e-4751-afa8-28c4fafe8951-final-list-delta-governorship.pdf",
+      "source_label": "INEC final list of candidates — Delta governorship",
+      "candidates": [
+        {
+          "party": "A",
+          "name": "Obi Ijeomah Frederick",
+          "running_mate": "Ikezume Obakore Testimony"
+        },
+        {
+          "party": "AA",
+          "name": "Itokwe Simon Ekaghogho",
+          "running_mate": "Asuebi Johnson"
+        },
+        {
+          "party": "AAC",
+          "name": "Eshor Omozojie Isaac",
+          "running_mate": "Oromoni Clement Lucky"
+        },
+        {
+          "party": "ADC",
+          "name": "Ogboru Ovedje Great",
+          "running_mate": "Ejidoh Chinwe Regina"
+        },
+        {
+          "party": "ADP",
+          "name": "Egboh Michael Uwaejenume",
+          "running_mate": "Okoro Elias Ogheneochuko"
+        },
+        {
+          "party": "APC",
+          "name": "Oborevwori Sheriff Francis Orohwedor",
+          "running_mate": "Onyeme Monday"
+        },
+        {
+          "party": "APM",
+          "name": "Ndidi Andrew Chukwudi",
+          "running_mate": "Shenuwa Blessing"
+        },
+        {
+          "party": "APP",
+          "name": "Okolo Emeka Onyeamasife",
+          "running_mate": "Sawacha Eniyekediyerin"
+        },
+        {
+          "party": "BP",
+          "name": "Umudjane Sylvester",
+          "running_mate": "Oyibo Jeremiah"
+        },
+        {
+          "party": "DLA",
+          "name": "Omo-Idonor Gavin Freeborn",
+          "running_mate": "Okafor Tony"
+        },
+        {
+          "party": "LP",
+          "name": "James Esther",
+          "running_mate": "Odafe Ahworegba Alex"
+        },
+        {
+          "party": "NDC",
+          "name": "Iyovwaye Chris",
+          "running_mate": "Ossai Godwin Osumili"
+        },
+        {
+          "party": "NNPP",
+          "name": "Henry Francis Ofubu",
+          "running_mate": "Amakpo Elohor Maureen"
+        },
+        {
+          "party": "PDP",
+          "name": "Mrakpor Peter Adogbejire",
+          "running_mate": "Agbabi Onyeka Fidelis"
+        },
+        {
+          "party": "PRP",
+          "name": "Odigbo Ikechukwu Aloysius",
+          "running_mate": "Akpe Godwin Avwogua"
+        },
+        {
+          "party": "SDP",
+          "name": "Obuseh Felix Ogechukwu",
+          "running_mate": "Tebekaemi David Permobowei"
+        },
+        {
+          "party": "YP",
+          "name": "Denila Joshua Akporowho",
+          "running_mate": "Olomu Ngozi Blessing"
+        },
+        {
+          "party": "ZLP",
+          "name": "Nkwoala Emeka Mathias",
+          "running_mate": "Abele Heartrest Nonso"
+        }
+      ]
+    },
+    {
+      "slug": "ebonyi-governor-2027",
+      "title": "Governor of Ebonyi State",
+      "region": "Ebonyi State",
+      "election_date": "2027-02-06",
+      "open_at": "2026-12-26T00:00:00+01:00",
+      "close_at": "2027-01-04T23:59:59+01:00",
+      "included": true,
+      "roster_status": "ready",
+      "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/c4ef0dc0-ba7c-4441-9db9-369ba1f48224-final-list-ebonyi-governorship.pdf",
+      "source_label": "INEC final list of candidates — Ebonyi governorship",
+      "candidates": [
+        {
+          "party": "ADC",
+          "name": "Ukpai Mba Udeh",
+          "running_mate": "Onwe Daniel Ede"
+        },
+        {
+          "party": "ADP",
+          "name": "Okorie Ogochukwu",
+          "running_mate": "Igwe Joel"
+        },
+        {
+          "party": "APC",
+          "name": "Nwifuru Ogbonna Francis",
+          "running_mate": "Obila Patricia Onyemaechi"
+        },
+        {
+          "party": "APGA",
+          "name": "Nwodom Lucy Chinwe",
+          "running_mate": "Aluu Ogbonnaya Terry"
+        },
+        {
+          "party": "APP",
+          "name": "Nwankwo Martha Ebere",
+          "running_mate": "Naza Christian Iruka"
+        },
+        {
+          "party": "DLA",
+          "name": "Ubasinachi Destiny Chimeremeze",
+          "running_mate": "Ofoke Onyekachi Kingsley"
+        },
+        {
+          "party": "LP",
+          "name": "Eze Oko Splendour",
+          "running_mate": "Nwede Joshua Igwebuike"
+        },
+        {
+          "party": "NDC",
+          "name": "Igwe Nwagu Paulinus",
+          "running_mate": "Uka Chris Ndubuisi"
+        },
+        {
+          "party": "NNPP",
+          "name": "Ojeogu Ifeanyi Stephen",
+          "running_mate": "Nnoruka Oluchi Faith"
+        },
+        {
+          "party": "PDP",
+          "name": "Chukwuma Odii Ifeanyi",
+          "running_mate": "Mgbebu Patrick Nworu"
+        },
+        {
+          "party": "SDP",
+          "name": "Agbo Kingsley Obinna",
+          "running_mate": "Udogu Susan"
+        },
+        {
+          "party": "ZLP",
+          "name": "Nwinyinya Juliet",
+          "running_mate": "Nwali Nkiruka"
+        }
+      ]
+    },
+    {
+      "slug": "enugu-governor-2027",
+      "title": "Governor of Enugu State",
+      "region": "Enugu State",
+      "election_date": "2027-02-06",
+      "open_at": "2026-12-26T00:00:00+01:00",
+      "close_at": "2027-01-04T23:59:59+01:00",
+      "included": true,
+      "roster_status": "ready",
+      "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/4126cc16-d556-4e0e-9ff8-8947c19b5566-final-list-enugu-governorship.pdf",
+      "source_label": "INEC final list of candidates — Enugu governorship",
+      "candidates": [
+        {
+          "party": "A",
+          "name": "Alor Edwin Ikechukwu",
+          "running_mate": "Owube Godwin Chukwudi"
+        },
+        {
+          "party": "ADC",
+          "name": "Ocho Obodoeze Chukwuma",
+          "running_mate": "Dilioha Angela Mertumbu"
+        },
+        {
+          "party": "ADP",
+          "name": "Ayogu Sam Ayogu",
+          "running_mate": "Okechukwu Chetachi Maureen"
+        },
+        {
+          "party": "APC",
+          "name": "Mbah Peter Ndubuisi",
+          "running_mate": "Ossai Ifeanyi Martins"
+        },
+        {
+          "party": "APM",
+          "name": "Ikeh Ken",
+          "running_mate": "Christian Chimezie Omeh"
+        },
+        {
+          "party": "APP",
+          "name": "Ani Afamefuna Samuel",
+          "running_mate": "Idokoh Nelson Ndudi"
+        },
+        {
+          "party": "BP",
+          "name": "Nnamani Obioma Nnaemeka",
+          "running_mate": "Ikenta Chinwendu Perpetual"
+        },
+        {
+          "party": "DLA",
+          "name": "Ugwu Nnamdi",
+          "running_mate": "Omaga Gerald Chukwuka"
+        },
+        {
+          "party": "LP",
+          "name": "Ugwu Okwudilichukwu Chukwudera",
+          "running_mate": "Asogwa Eluma Kennedy"
+        },
+        {
+          "party": "NDC",
+          "name": "Ohaa Chinyeaka Christian",
+          "running_mate": "Omeje Frank Okenwa"
+        },
+        {
+          "party": "NNPP",
+          "name": "J. Nnaji",
+          "running_mate": "Obeta David Uchenna"
+        },
+        {
+          "party": "NRM",
+          "name": "Okonkwo Christopher Ndubuisi",
+          "running_mate": "Nwabuisi Uchenna"
+        },
+        {
+          "party": "PDP",
+          "name": "Nnaji Uchechukwu Geoffrey",
+          "running_mate": "Ngwu Robert Ogbonna"
+        },
+        {
+          "party": "SDP",
+          "name": "Iloka Friday",
+          "running_mate": "Ogbodo Patience"
+        },
+        {
+          "party": "YPP",
+          "name": "Udeani Anthony Ifeanyi",
+          "running_mate": "Nwachukwu Gloria"
+        },
+        {
+          "party": "ZLP",
+          "name": "Ugwoke Elvis Chinazam",
+          "running_mate": "Uchechi Lucy"
+        }
+      ]
+    },
+    {
+      "slug": "gombe-governor-2027",
+      "title": "Governor of Gombe State",
+      "region": "Gombe State",
+      "election_date": "2027-02-06",
+      "open_at": "2026-12-26T00:00:00+01:00",
+      "close_at": "2027-01-04T23:59:59+01:00",
+      "included": true,
+      "roster_status": "ready",
+      "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/11f391de-0419-4bca-ae86-004614ad090b-final-list-gombe-governorship.pdf",
+      "source_label": "INEC final list of candidates — Gombe governorship",
+      "candidates": [
+        {
+          "party": "A",
+          "name": "Madaki Auwal Haruna",
+          "running_mate": "Usman Muhammad Adamu"
+        },
+        {
+          "party": "AA",
+          "name": "Zakariya Adamu",
+          "running_mate": "Danladi Daniel"
+        },
+        {
+          "party": "AAC",
+          "name": "Benson Bobo Bagwiba",
+          "running_mate": "Umar Yahaya"
+        },
+        {
+          "party": "ADC",
+          "name": "Bala Bello",
+          "running_mate": "Aliyu Ngolmo Poyilma"
+        },
+        {
+          "party": "ADP",
+          "name": "Adeh Nuhu Milah",
+          "running_mate": "Mohammed Abdullahi"
+        },
+        {
+          "party": "APC",
+          "name": "Gwamna Jamil Isyaku",
+          "running_mate": "Balah Adams"
+        },
+        {
+          "party": "APM",
+          "name": "Lemela Lenos Silas",
+          "running_mate": "Lawan Wadaji Umar"
+        },
+        {
+          "party": "APP",
+          "name": "Yahaya Bappaji",
+          "running_mate": "Adamu Hassan Ibrahim"
+        },
+        {
+          "party": "DLA",
+          "name": "Sani Muhammad",
+          "running_mate": "Samuel Joy"
+        },
+        {
+          "party": "LP",
+          "name": "Muazu Zubairu Halilu",
+          "running_mate": "Defle Burga"
+        },
+        {
+          "party": "NDC",
+          "name": "Ardo Babayo Kumo",
+          "running_mate": "Umaru Sunday"
+        },
+        {
+          "party": "NDP",
+          "name": "Aliyu Adamu Danmacca",
+          "running_mate": "Sulaiman Mariyatu Aliyu"
+        },
+        {
+          "party": "NNPP",
+          "name": "Abdullahi Maikano Umar",
+          "running_mate": "Victor Iliya Jatau"
+        },
+        {
+          "party": "NRM",
+          "name": "Yahya Bashir",
+          "running_mate": "Sulaiman Kumo Mohammed"
+        },
+        {
+          "party": "PDP",
+          "name": "Ibrahim Isa Ali",
+          "running_mate": "Haruna Ahmadu Hasan"
+        },
+        {
+          "party": "PRP",
+          "name": "Ibrahim Abubakar Jalo",
+          "running_mate": "Anthony Augustine Maidaka"
+        },
+        {
+          "party": "SDP",
+          "name": "Ma'Aji Adamu Muhammed",
+          "running_mate": "Magaji Ibrahim"
+        },
+        {
+          "party": "YPP",
+          "name": "Alkali Victor Laima",
+          "running_mate": "Samaila Ibrahim"
+        },
+        {
+          "party": "ZLP",
+          "name": "Gana Aliyu Muhammad",
+          "running_mate": "Garba Abdullahi"
+        }
+      ]
+    },
+    {
+      "slug": "jigawa-governor-2027",
+      "title": "Governor of Jigawa State",
+      "region": "Jigawa State",
+      "election_date": "2027-02-06",
+      "open_at": "2026-12-26T00:00:00+01:00",
+      "close_at": "2027-01-04T23:59:59+01:00",
+      "included": true,
+      "roster_status": "ready",
+      "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/b6dbe840-43b1-4bf3-bccb-4210306785fc-final-list-jigawa-governorship.pdf",
+      "source_label": "INEC final list of candidates — Jigawa governorship",
+      "candidates": [
+        {
+          "party": "A",
+          "name": "Adamu Isah Bello",
+          "running_mate": "Yukub Fatima"
+        },
+        {
+          "party": "AA",
+          "name": "Usman Ismail",
+          "running_mate": "Tijjani Mustapha"
+        },
+        {
+          "party": "ADC",
+          "name": "Sabo Mohammed Nakudu",
+          "running_mate": "Musa Ya'U Balarabe"
+        },
+        {
+          "party": "ADP",
+          "name": "Sulaiman Ibrahim",
+          "running_mate": "Ahmad Ali"
+        },
+        {
+          "party": "APC",
+          "name": "Namadi Umar A.",
+          "running_mate": "Usman Aminu"
+        },
+        {
+          "party": "APGA",
+          "name": "Yero Ahmed",
+          "running_mate": "Isiyaku Musa"
+        },
+        {
+          "party": "APM",
+          "name": "Umar Ahmad",
+          "running_mate": "Lawan Usman"
+        },
+        {
+          "party": "APP",
+          "name": "Musa Mubarak",
+          "running_mate": "Suleman Abubakar"
+        },
+        {
+          "party": "LP",
+          "name": "Abdul'Aziz Aminu",
+          "running_mate": "Muhammad Liman Aliyu"
+        },
+        {
+          "party": "NDC",
+          "name": "Dutse Aminu Sani",
+          "running_mate": "Babangida Haruna"
+        },
+        {
+          "party": "NRM",
+          "name": "Aminu Hassan Ibrahim",
+          "running_mate": "Bala Abbas"
+        },
+        {
+          "party": "PDP",
+          "name": "Sule Mustapha Lamido",
+          "running_mate": "Tahir Muhammad Inuwa"
+        },
+        {
+          "party": "PRP",
+          "name": "Ahmed Adamu Kaugama",
+          "running_mate": "Yasin Ibrahim Muhammad"
+        },
+        {
+          "party": "SDP",
+          "name": "Musa Namadori Garba",
+          "running_mate": "Akilu Yusuf"
+        }
+      ]
+    },
+    {
+      "slug": "kaduna-governor-2027",
+      "title": "Governor of Kaduna State",
+      "region": "Kaduna State",
+      "election_date": "2027-02-06",
+      "open_at": "2026-12-26T00:00:00+01:00",
+      "close_at": "2027-01-04T23:59:59+01:00",
+      "included": true,
+      "roster_status": "ready",
+      "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/ef32cc91-2a28-4883-af97-a027de583755-final-list-kaduna-governorship.pdf",
+      "source_label": "INEC final list of candidates — Kaduna governorship",
+      "candidates": [
+        {
+          "party": "A",
+          "name": "Mohammed Jamilu",
+          "running_mate": "Muhammad Aliyu"
+        },
+        {
+          "party": "AA",
+          "name": "Adamu Alhaji Ahamed",
+          "running_mate": "Yakubu Emmaunel Yav"
+        },
+        {
+          "party": "ADC",
+          "name": "Isa Mohammed Ashiru",
+          "running_mate": "Kantiok Irmiya Ishaku"
+        },
+        {
+          "party": "ADP",
+          "name": "Solomon John Yayock",
+          "running_mate": "Mohammed Rahinatu"
+        },
+        {
+          "party": "APC",
+          "name": "Sani Uba",
+          "running_mate": "Adams Jerry"
+        },
+        {
+          "party": "APGA",
+          "name": "Tukur Rabiu",
+          "running_mate": "Silas Tanko Musa"
+        },
+        {
+          "party": "APM",
+          "name": "Haruna Yunusa Saeed",
+          "running_mate": "Ahmad Rufai Shehu"
+        },
+        {
+          "party": "DLA",
+          "name": "Chado Adamu Idrisu",
+          "running_mate": "Mustapha Shuaibu"
+        },
+        {
+          "party": "LP",
+          "name": "Rilwanu Muhammad Lawal",
+          "running_mate": "Esuga Faith Zainab"
+        },
+        {
+          "party": "NDC",
+          "name": "Mohammed Sani Abbas",
+          "running_mate": "Suleiman Jokthan Sabo"
+        },
+        {
+          "party": "NDP",
+          "name": "Ali Godday",
+          "running_mate": "Sani Uba Usman"
+        },
+        {
+          "party": "NNPP",
+          "name": "Abubakar Abdullahi",
+          "running_mate": "Abdullahi Salima Likko"
+        },
+        {
+          "party": "NRM",
+          "name": "Kallah Yahaya Musa",
+          "running_mate": "Samuel Zippora Bijeh"
+        },
+        {
+          "party": "PDP",
+          "name": "Bawa Shehu Usman",
+          "running_mate": "Adamu Amos Gandu"
+        },
+        {
+          "party": "PRP",
+          "name": "Abdulfattah Muhammad Aminu",
+          "running_mate": "Abubakar Sani Tijjani"
+        },
+        {
+          "party": "SDP",
+          "name": "Idris Adamu Abubakar",
+          "running_mate": "Shamaki Dorcas Arthus"
+        },
+        {
+          "party": "YPP",
+          "name": "Mohammed Jamila",
+          "running_mate": "Ramson Nwoha"
+        },
+        {
+          "party": "ZLP",
+          "name": "Makama Yahaya",
+          "running_mate": "Usman Abdulrahaham"
+        }
+      ]
+    },
+    {
+      "slug": "kano-governor-2027",
+      "title": "Governor of Kano State",
+      "region": "Kano State",
+      "election_date": "2027-02-06",
+      "open_at": "2026-12-26T00:00:00+01:00",
+      "close_at": "2027-01-04T23:59:59+01:00",
+      "included": true,
+      "roster_status": "ready",
+      "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/cd543ff1-1260-4166-8d7f-23410db9ad34-final-list-kano-governorship.pdf",
+      "source_label": "INEC final list of candidates — Kano governorship",
+      "candidates": [
+        {
+          "party": "A",
+          "name": "Gashash Mukhtar",
+          "running_mate": "Mohammed Safiyanu"
+        },
+        {
+          "party": "AA",
+          "name": "Haruna Abdullahi",
+          "running_mate": "Ismail Abdulmajin Nuhu"
+        },
+        {
+          "party": "AAC",
+          "name": "Sharif Abba",
+          "running_mate": "Idris Uzairu"
+        },
+        {
+          "party": "ADC",
+          "name": "Ibrahim Ali Amin",
+          "running_mate": "Shehu Abdulkadir Bari"
+        },
+        {
+          "party": "ADP",
+          "name": "Muhammad Abdullahi",
+          "running_mate": "Mainika Rabiu"
+        },
+        {
+          "party": "APC",
+          "name": "Yusuf Abba Kabir",
+          "running_mate": "Garo Murtala Sule"
+        },
+        {
+          "party": "APGA",
+          "name": "Tijjani Sukairaju Tijjani",
+          "running_mate": "Auwalu Ismail Yahaya"
+        },
+        {
+          "party": "APM",
+          "name": "Muhammad Bashir Galadanchi",
+          "running_mate": "Umar Abdullahi"
+        },
+        {
+          "party": "APP",
+          "name": "Tukur Aliyu Malam",
+          "running_mate": "Muhammad Ibrahim"
+        },
+        {
+          "party": "BP",
+          "name": "Ahmad Furera",
+          "running_mate": "Muhammad Usman"
+        },
+        {
+          "party": "DLA",
+          "name": "Bari Mustapha Bello",
+          "running_mate": "Musa Abubakar Isyaku"
+        },
+        {
+          "party": "LP",
+          "name": "Santuraki Hamisu",
+          "running_mate": "Ibrahim Abbas"
+        },
+        {
+          "party": "NDP",
+          "name": "Abdullahi Mustapha",
+          "running_mate": "Samira Bala Usman"
+        },
+        {
+          "party": "NNPP",
+          "name": "Muhammed Babayo Abdullahi",
+          "running_mate": "Zubairu Abdulkadir Musa"
+        },
+        {
+          "party": "PDP",
+          "name": "Abacha Muhammed Sani",
+          "running_mate": "Kibiya Yusuf Ado"
+        },
+        {
+          "party": "PRP",
+          "name": "Koguna Nasiru Hassan",
+          "running_mate": "Kabir Abdulhamid Abdulhamid"
+        },
+        {
+          "party": "SDP",
+          "name": "Hussaini Bello Ado",
+          "running_mate": "Garba Lurwan Gaya"
+        },
+        {
+          "party": "YPP",
+          "name": "Yakubu Uba",
+          "running_mate": "Badamasi Sulaiman"
+        },
+        {
+          "party": "ZLP",
+          "name": "Nuhu Isa",
+          "running_mate": "Rabi\"u Ibrahim"
+        }
+      ]
+    },
+    {
+      "slug": "katsina-governor-2027",
+      "title": "Governor of Katsina State",
+      "region": "Katsina State",
+      "election_date": "2027-02-06",
+      "open_at": "2026-12-26T00:00:00+01:00",
+      "close_at": "2027-01-04T23:59:59+01:00",
+      "included": true,
+      "roster_status": "ready",
+      "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/cd3e7a87-3b65-4a2e-9ea9-f10bec69262a-final-list-katsina-governorship.pdf",
+      "source_label": "INEC final list of candidates — Katsina governorship",
+      "candidates": [
+        {
+          "party": "AAC",
+          "name": "Kado Mashi Babangida",
+          "running_mate": "Bala Jibrin Audu"
+        },
+        {
+          "party": "ADC",
+          "name": "Ahmad Babba Kaita",
+          "running_mate": "Aminu Yar'Adua Ahmed"
+        },
+        {
+          "party": "ADP",
+          "name": "Ahmed Murtala",
+          "running_mate": "Sama'Ila Bello"
+        },
+        {
+          "party": "APC",
+          "name": "Umaru Dikko Radda",
+          "running_mate": "Lawal Faruk"
+        },
+        {
+          "party": "APM",
+          "name": "Abdullahi Nura",
+          "running_mate": "Salihu Sade"
+        },
+        {
+          "party": "NDC",
+          "name": "Ilu-Barde Aliyu",
+          "running_mate": "Suleiman Abdullahi"
+        },
+        {
+          "party": "NDP",
+          "name": "Ahmad Tijani",
+          "running_mate": "Salisu Babangid Ibrahim"
+        },
+        {
+          "party": "NNPP",
+          "name": "Umar Ahmad Jibrin",
+          "running_mate": "Tukur Hauwa"
+        },
+        {
+          "party": "NRM",
+          "name": "Sade Salisu",
+          "running_mate": "Sa'Idu Abdulhamid"
+        },
+        {
+          "party": "PDP",
+          "name": "Garba Yakubu Lado",
+          "running_mate": "Mamman Rumah Yakubu"
+        },
+        {
+          "party": "PRP",
+          "name": "Kabir Hassan Yar'Adua",
+          "running_mate": "Muhammad Musa Kankara"
+        },
+        {
+          "party": "SDP",
+          "name": "Dansarai Mni Magajio Aliyu",
+          "running_mate": "Sani Abdullahi Mustapha"
+        }
+      ]
+    },
+    {
+      "slug": "kebbi-governor-2027",
+      "title": "Governor of Kebbi State",
+      "region": "Kebbi State",
+      "election_date": "2027-02-06",
+      "open_at": "2026-12-26T00:00:00+01:00",
+      "close_at": "2027-01-04T23:59:59+01:00",
+      "included": true,
+      "roster_status": "ready",
+      "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/b5f953a0-fb2b-4f94-b769-955a910326c3-final-list-kebbi-governorship.pdf",
+      "source_label": "INEC final list of candidates — Kebbi governorship",
+      "candidates": [
+        {
+          "party": "A",
+          "name": "Muhammed Sani Abdullahi",
+          "running_mate": "Abdullahi Muhammed"
+        },
+        {
+          "party": "AA",
+          "name": "Garba Illo Kabiru",
+          "running_mate": "Sahabi Nill"
+        },
+        {
+          "party": "AAC",
+          "name": "Nataala Nura",
+          "running_mate": "Hussaini Bala Muhammad"
+        },
+        {
+          "party": "ADC",
+          "name": "Malami Abubakar",
+          "running_mate": "Zagi Musa Mohammed"
+        },
+        {
+          "party": "ADP",
+          "name": "Yahaya Ayuba",
+          "running_mate": "Jibrin Bala"
+        },
+        {
+          "party": "APC",
+          "name": "Idris Nasir",
+          "running_mate": "Mohammed Ibrahim"
+        },
+        {
+          "party": "APGA",
+          "name": "Abubakar Suru Abdullahi",
+          "running_mate": "Kabiru Haruna Muhammad"
+        },
+        {
+          "party": "APM",
+          "name": "Usman Kaoje Aliyu",
+          "running_mate": "Mohammed Fatima"
+        },
+        {
+          "party": "APP",
+          "name": "Abdullahi Nasiru Maiyaki Illo",
+          "running_mate": "Hassan Joy Habiba"
+        },
+        {
+          "party": "BP",
+          "name": "Umar Isah",
+          "running_mate": "Musa Salai"
+        },
+        {
+          "party": "LP",
+          "name": "Usman Aliyu",
+          "running_mate": "Mohammed Sabitu Saukia"
+        },
+        {
+          "party": "NDC",
+          "name": "Muktar Faruk Alhaji",
+          "running_mate": "Ayuba Shamsudeen"
+        },
+        {
+          "party": "NDP",
+          "name": "Ahmadu Zumaru",
+          "running_mate": "Muhammad Zayyanu Abdullahi"
+        },
+        {
+          "party": "SDP",
+          "name": "Umar Faruk",
+          "running_mate": "Mahdi Abubakar"
+        },
+        {
+          "party": "ZLP",
+          "name": "Basiru Musa",
+          "running_mate": "Hassan Yahaya Gezah"
+        }
+      ]
+    },
+    {
+      "slug": "kwara-governor-2027",
+      "title": "Governor of Kwara State",
+      "region": "Kwara State",
+      "election_date": "2027-02-06",
+      "open_at": "2026-12-26T00:00:00+01:00",
+      "close_at": "2027-01-04T23:59:59+01:00",
+      "included": true,
+      "roster_status": "ready",
+      "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/942ff700-58d1-4164-9c56-ceaa14c71663-final-list-kwara-governorship.pdf",
+      "source_label": "INEC final list of candidates — Kwara governorship",
+      "candidates": [
+        {
+          "party": "A",
+          "name": "Adamu Usman",
+          "running_mate": "Jolayemi Michael Oyeniyi"
+        },
+        {
+          "party": "AA",
+          "name": "Kolo Ezekiel",
+          "running_mate": "Olanipekun Ismail Olabode"
+        },
+        {
+          "party": "ADC",
+          "name": "Zakari Mohammed",
+          "running_mate": "Olawuyi Julius Olayide"
+        },
+        {
+          "party": "ADP",
+          "name": "Adeshina Ajisafe",
+          "running_mate": "Sulieman Jibril"
+        },
+        {
+          "party": "APC",
+          "name": "Yakubu Danladi Salihu",
+          "running_mate": "Ogunniyi David Oluwaseun"
+        },
+        {
+          "party": "APGA",
+          "name": "Sule Ajayi",
+          "running_mate": "Afolabi Moses Folorunsho"
+        },
+        {
+          "party": "APM",
+          "name": "Jaiyeola Motunrayo",
+          "running_mate": "Oluwole Tolu"
+        },
+        {
+          "party": "APP",
+          "name": "Omotosho Bamidele Olaitan",
+          "running_mate": "Aremu Toyin Wahab"
+        },
+        {
+          "party": "NDC",
+          "name": "Abdulmumin Yinka Ajia",
+          "running_mate": "Ajayi Israel Awolowo"
+        },
+        {
+          "party": "NDP",
+          "name": "Deacon Shola Victor Abioye",
+          "running_mate": "Issa Salihu"
+        },
+        {
+          "party": "NNPP",
+          "name": "Omokanye David Adetoyese",
+          "running_mate": "Zubair Zururat Romoke"
+        },
+        {
+          "party": "PDP",
+          "name": "Kawu Sulaiman Bolakale",
+          "running_mate": "Fawenu Cornelius Olaosebikan Sunday"
+        },
+        {
+          "party": "SDP",
+          "name": "Apaokagi Ridwan Salahudeen",
+          "running_mate": "Kolawole Funsho Thawphic"
+        }
+      ]
+    },
+    {
+      "slug": "lagos-governor-2027",
+      "title": "Governor of Lagos State",
+      "region": "Lagos State",
+      "election_date": "2027-02-06",
+      "open_at": "2026-12-26T00:00:00+01:00",
+      "close_at": "2027-01-04T23:59:59+01:00",
+      "included": true,
+      "roster_status": "ready",
+      "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/d93fe7ec-8438-4222-94a3-405d2aa2d0e6-final-list-lagos-governorship.pdf",
+      "source_label": "INEC final list of candidates — Lagos governorship",
+      "candidates": [
+        {
+          "party": "A",
+          "name": "Sowore Otitoloju Robert",
+          "running_mate": "Chinyere Akabueze"
+        },
+        {
+          "party": "AA",
+          "name": "Salawu Kamarudeen",
+          "running_mate": "Ganiu Ismail Samuel"
+        },
+        {
+          "party": "AAC",
+          "name": "Sol-Nuyi Oluwadamola",
+          "running_mate": "Adesoca Samson Emem Efuntola"
+        },
+        {
+          "party": "ADC",
+          "name": "Gbadebo Rhodes Vivour",
+          "running_mate": "Gbadamosi Babatunde Olalere"
+        },
+        {
+          "party": "ADP",
+          "name": "Bolaji Nasir Adewale",
+          "running_mate": "Ojo Olaojo Samuel"
+        },
+        {
+          "party": "APC",
+          "name": "Hamzat Kadri Obafemi",
+          "running_mate": "James Damilola Sonayon"
+        },
+        {
+          "party": "APM",
+          "name": "Adeoye Adelaja Azeez",
+          "running_mate": "Adenuga Oluwakemi Rahmat"
+        },
+        {
+          "party": "APP",
+          "name": "Adeyemi Abiola",
+          "running_mate": "Olaoye Solomon Adekunle"
+        },
+        {
+          "party": "LP",
+          "name": "Odunaike Oluwapemilerin",
+          "running_mate": "Olurotimi Adele Lateef Adekunle Ayinla"
+        },
+        {
+          "party": "NDC",
+          "name": "Doherty Olufunso Adeshina",
+          "running_mate": "Anmashaun Moriam Tolani"
+        },
+        {
+          "party": "NDP",
+          "name": "Obadia Akinola",
+          "running_mate": "Sonitan Grace Motunrayo"
+        },
+        {
+          "party": "NNPP",
+          "name": "Onifade Ademoyegun Taiwo",
+          "running_mate": "Wonopwa Dauda Magagi"
+        },
+        {
+          "party": "NRM",
+          "name": "Onigbokun Ademola Joseph",
+          "running_mate": "Onanuga Abimbola"
+        },
+        {
+          "party": "PDP",
+          "name": "Doherty Adedeji Olugbemiga",
+          "running_mate": "Bello Khadijat Abike"
+        },
+        {
+          "party": "SDP",
+          "name": "Olaniyi Olufemi",
+          "running_mate": "Kayode Evelyn Aderiyike"
+        },
+        {
+          "party": "YPP",
+          "name": "Taiwo Temitope Elijah",
+          "running_mate": "Anibiniran Iyabode Omolabake"
+        },
+        {
+          "party": "ZLP",
+          "name": "Peter Helen Ojotule",
+          "running_mate": "Adenipebi Adelani Oriyomi"
+        }
+      ]
+    },
+    {
+      "slug": "nasarawa-governor-2027",
+      "title": "Governor of Nasarawa State",
+      "region": "Nasarawa State",
+      "election_date": "2027-02-06",
+      "open_at": "2026-12-26T00:00:00+01:00",
+      "close_at": "2027-01-04T23:59:59+01:00",
+      "included": true,
+      "roster_status": "ready",
+      "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/f718eb8f-7ea3-4590-b527-6720335a0bf7-final-list-nasarawa-governorship.pdf",
+      "source_label": "INEC final list of candidates — Nasarawa governorship",
+      "candidates": [
+        {
+          "party": "A",
+          "name": "Shuaibu Umaru Kubi",
+          "running_mate": "Juliana Soseph Shekoagye"
+        },
+        {
+          "party": "ADC",
+          "name": "Nuhu Angbazo",
+          "running_mate": "Hassan Yakubu Anya"
+        },
+        {
+          "party": "ADP",
+          "name": "Christopher Mamman",
+          "running_mate": "Abubakar Mukaila"
+        },
+        {
+          "party": "APC",
+          "name": "Aliyu Ahmed Wadada",
+          "running_mate": "Michael Emmanuel Ombugadu"
+        },
+        {
+          "party": "APGA",
+          "name": "Ibrahim Kasimu Aboh",
+          "running_mate": "Osu Ede"
+        },
+        {
+          "party": "APM",
+          "name": "Onawo Mohammed Ogoshi",
+          "running_mate": "Dangana Faith"
+        },
+        {
+          "party": "APP",
+          "name": "Dahiru Musa Doma",
+          "running_mate": "Arimiku Donatus Lewa"
+        },
+        {
+          "party": "LP",
+          "name": "Gaza Jonathan Gbefwi",
+          "running_mate": "Blanzou Adamu Bako"
+        },
+        {
+          "party": "NDC",
+          "name": "Shammah Danladi Dogo",
+          "running_mate": "Osokunu Simon Atukpa"
+        },
+        {
+          "party": "NRM",
+          "name": "Khalid Muhammad",
+          "running_mate": "Jacob James Oladipo"
+        },
+        {
+          "party": "PDP",
+          "name": "Emmanuel David Ombugadu",
+          "running_mate": "Usman Yahaya Ohinoyi"
+        },
+        {
+          "party": "PRP",
+          "name": "Abdullahi Omame Abisabo",
+          "running_mate": "Yahuda Francis Sule"
+        },
+        {
+          "party": "SDP",
+          "name": "Mohammed Abubakar Adamu",
+          "running_mate": "Ada'A Lawrence Dari"
+        },
+        {
+          "party": "YPP",
+          "name": "Kigbu Tanko John",
+          "running_mate": "James Umbugadu"
+        },
+        {
+          "party": "ZLP",
+          "name": "Giza Abubakar Abdu",
+          "running_mate": "Ekwadaga Kagbu Nuhu"
+        }
+      ]
+    },
+    {
+      "slug": "niger-governor-2027",
+      "title": "Governor of Niger State",
+      "region": "Niger State",
+      "election_date": "2027-02-06",
+      "open_at": "2026-12-26T00:00:00+01:00",
+      "close_at": "2027-01-04T23:59:59+01:00",
+      "included": true,
+      "roster_status": "ready",
+      "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/94ee0809-cb19-4ced-9842-8b2a664278d9-final-list-niger-governorship.pdf",
+      "source_label": "INEC final list of candidates — Niger governorship",
+      "candidates": [
+        {
+          "party": "A",
+          "name": "Usman Alhaji Abdullahi",
+          "running_mate": "John Tukura Mary"
+        },
+        {
+          "party": "AAC",
+          "name": "Audu Mohammed",
+          "running_mate": "El-Abdullahi Hassana"
+        },
+        {
+          "party": "ADC",
+          "name": "Mohammed Kpautagi",
+          "running_mate": "Musa Mamman"
+        },
+        {
+          "party": "ADP",
+          "name": "Alhaji Idris Usman",
+          "running_mate": "Usman Kasim Bosso"
+        },
+        {
+          "party": "APC",
+          "name": "Mohammed Umaru Bago",
+          "running_mate": "Garba Yakubu"
+        },
+        {
+          "party": "APGA",
+          "name": "Mohammed Adamu",
+          "running_mate": "Adamu Usman B."
+        },
+        {
+          "party": "APM",
+          "name": "Abdulmalik Saidu Akpayi",
+          "running_mate": "Hadiza I. Danjuma"
+        },
+        {
+          "party": "APP",
+          "name": "Bello Isah Mohammed",
+          "running_mate": "Bello Saadatu"
+        },
+        {
+          "party": "LP",
+          "name": "Mohammed Usman",
+          "running_mate": "Francis Aliyu"
+        },
+        {
+          "party": "NDC",
+          "name": "Muhammad Yahaya Adam",
+          "running_mate": "Mamman Emmanuelkaura Diko"
+        },
+        {
+          "party": "NDP",
+          "name": "Sani Alfa",
+          "running_mate": "Abdullahi Musa"
+        },
+        {
+          "party": "NNPP",
+          "name": "Ibrahim Aliyu Alhaji",
+          "running_mate": "Aliyu Garga Bosso"
+        },
+        {
+          "party": "PDP",
+          "name": "Muhammad Mamman Nami",
+          "running_mate": "Dahir Dan'Azumi Abdul"
+        },
+        {
+          "party": "PRP",
+          "name": "Adamu Ibrahim",
+          "running_mate": "Saidu Yusuf"
+        },
+        {
+          "party": "SDP",
+          "name": "Mohammed Ndarani Mohammed",
+          "running_mate": "Japhet Pada Samson"
+        },
+        {
+          "party": "YPP",
+          "name": "Umar Larat Aliyu",
+          "running_mate": "Umar Saidu Shagabe"
+        },
+        {
+          "party": "ZLP",
+          "name": "Kolo Muhammad Aminu",
+          "running_mate": "Salihu Aminu"
+        }
+      ]
+    },
+    {
+      "slug": "ogun-governor-2027",
+      "title": "Governor of Ogun State",
+      "region": "Ogun State",
+      "election_date": "2027-02-06",
+      "open_at": "2026-12-26T00:00:00+01:00",
+      "close_at": "2027-01-04T23:59:59+01:00",
+      "included": true,
+      "roster_status": "ready",
+      "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/d104f3ab-b5b8-4565-ad1d-3445e698e37e-final-list-ogun-governorship.pdf",
+      "source_label": "INEC final list of candidates — Ogun governorship",
+      "candidates": [
+        {
+          "party": "A",
+          "name": "Okewole Shuaib Olaniyi",
+          "running_mate": "Oke Rotimi"
+        },
+        {
+          "party": "AA",
+          "name": "Awofala Awolola Awoniyi",
+          "running_mate": "Joseph Abosede Oladunni"
+        },
+        {
+          "party": "ADC",
+          "name": "Lawal Jimi Adebisi",
+          "running_mate": "Olutayo Florence Funlola Folake"
+        },
+        {
+          "party": "ADP",
+          "name": "Anifowose Johncrownfit Kayode",
+          "running_mate": "Onifade Saidat Adejoke"
+        },
+        {
+          "party": "APC",
+          "name": "Adeola Solomon Olamilekan",
+          "running_mate": "Balogun Kudirat Abiodun"
+        },
+        {
+          "party": "APM",
+          "name": "Babajide Rotimi Mathew",
+          "running_mate": "Akinwade Abosede Deborah"
+        },
+        {
+          "party": "APP",
+          "name": "Layi Labode Halima",
+          "running_mate": "Olugbenga Adeniyi"
+        },
+        {
+          "party": "BP",
+          "name": "Adenuga Adekunle Dreher",
+          "running_mate": "Olokodana Mary Oluwabunmi"
+        },
+        {
+          "party": "NDP",
+          "name": "Dasaolu Oluwaseyi Olamilekan",
+          "running_mate": "Akanni Suliat Arike"
+        },
+        {
+          "party": "NNPP",
+          "name": "Akinbola Hammed Rotham",
+          "running_mate": "Adelowo Taiwo"
+        },
+        {
+          "party": "NRM",
+          "name": "Fayoyin Olujobi Ezekiel",
+          "running_mate": "Olayinka Bisola Deborah"
+        },
+        {
+          "party": "SDP",
+          "name": "Ola Willams Adeyinka Penuel",
+          "running_mate": "Fadeyi Abiodun"
+        },
+        {
+          "party": "YPP",
+          "name": "Johnson Cyrus Oluwaseun",
+          "running_mate": "Aluko Mojisoza Temitayo"
+        }
+      ]
+    },
+    {
+      "slug": "oyo-governor-2027",
+      "title": "Governor of Oyo State",
+      "region": "Oyo State",
+      "election_date": "2027-02-06",
+      "open_at": "2026-12-26T00:00:00+01:00",
+      "close_at": "2027-01-04T23:59:59+01:00",
+      "included": true,
+      "roster_status": "ready",
+      "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/67453900-d8a3-4c9a-a123-595e678b8529-final-list-oyo-governorship.pdf",
+      "source_label": "INEC final list of candidates — Oyo governorship",
+      "candidates": [
+        {
+          "party": "A",
+          "name": "Oriyomi Hamzat Abdulrahman",
+          "running_mate": "Adesokan Taiwo Bimpe"
+        },
+        {
+          "party": "AAC",
+          "name": "Oladele Saheed",
+          "running_mate": "Jaye Damola Tunrayo"
+        },
+        {
+          "party": "ADC",
+          "name": "Adegoke Taofeek Adegboyega",
+          "running_mate": "Salako Aderoju Oladayo"
+        },
+        {
+          "party": "ADP",
+          "name": "Olatunji Kunle James",
+          "running_mate": "Olanrewaju Taofeek"
+        },
+        {
+          "party": "APC",
+          "name": "Alli Sharafadeen Abiodun",
+          "running_mate": "Adedeji Adesoji Michael"
+        },
+        {
+          "party": "APGA",
+          "name": "Salami Gbolagade Tajudeen",
+          "running_mate": "Oyewole Emmanuel Oyetayo"
+        },
+        {
+          "party": "APM",
+          "name": "Adekanmbi Abimbola",
+          "running_mate": "Salawu Muftau Open"
+        },
+        {
+          "party": "APP",
+          "name": "Tijani Ismaila Akinboye",
+          "running_mate": "Faneye Yemisi"
+        },
+        {
+          "party": "LP",
+          "name": "Kareem Thompson Sola",
+          "running_mate": "Olabode Simeon Bolaji"
+        },
+        {
+          "party": "NDC",
+          "name": "Yusuf Akim Adebola",
+          "running_mate": "Olowookere Monsurat Ayoade"
+        },
+        {
+          "party": "NDP",
+          "name": "Taiwo Ibiyemi Otegbeye",
+          "running_mate": "Adeniji Seliat Olajumoke"
+        },
+        {
+          "party": "NNPP",
+          "name": "Ogunjimi Adewumi Joseph",
+          "running_mate": "Folawiyo Moshood Oladipupo"
+        },
+        {
+          "party": "NRM",
+          "name": "Afolabi Taofeek Ademola",
+          "running_mate": "Oyinola Oluwakemi Toyin"
+        },
+        {
+          "party": "PDP",
+          "name": "Gbolarumi Hazeem Ola",
+          "running_mate": "Aderoju Ademola Emmanuel"
+        },
+        {
+          "party": "PRP",
+          "name": "Yinusa Kazeem Ayandoye",
+          "running_mate": "Olaifa Sola Otolola"
+        },
+        {
+          "party": "YPP",
+          "name": "Adeyemi Idowu Adedeji",
+          "running_mate": "Adetunji Adeniyi Temitope"
+        },
+        {
+          "party": "ZLP",
+          "name": "Azzan Waheed Olanrewaju",
+          "running_mate": "Oladokun Ajibola Johnson"
+        }
+      ]
+    },
+    {
+      "slug": "plateau-governor-2027",
+      "title": "Governor of Plateau State",
+      "region": "Plateau State",
+      "election_date": "2027-02-06",
+      "open_at": "2026-12-26T00:00:00+01:00",
+      "close_at": "2027-01-04T23:59:59+01:00",
+      "included": true,
+      "roster_status": "ready",
+      "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/66c1890f-8fff-449e-bbb7-c479b9cd09bd-final-list-plateau-governorship.pdf",
+      "source_label": "INEC final list of candidates — Plateau governorship",
+      "candidates": [
+        {
+          "party": "A",
+          "name": "Umaru Ankara Yakubu",
+          "running_mate": "Sati Monica Dangkat"
+        },
+        {
+          "party": "AAC",
+          "name": "Ayuba Adams Pangk",
+          "running_mate": "David Eunice Irimiya"
+        },
+        {
+          "party": "ADC",
+          "name": "Sura John Sunday",
+          "running_mate": "Pwajok-Kele Chundung Bitrus"
+        },
+        {
+          "party": "ADP",
+          "name": "Dawop Sani Sa'Idu",
+          "running_mate": "Badung Gabriel Sunday"
+        },
+        {
+          "party": "APC",
+          "name": "Mutfwang Caleb Manasseh",
+          "running_mate": "Piyo Josephine Chundung"
+        },
+        {
+          "party": "APGA",
+          "name": "Jega Isa Arzuka",
+          "running_mate": "Coker Olu Dayo"
+        },
+        {
+          "party": "APM",
+          "name": "Danauta Kyarshik Samuel",
+          "running_mate": "Rwang-Pam Kaneng"
+        },
+        {
+          "party": "APP",
+          "name": "Muhammad Aminu Hadi",
+          "running_mate": "Dapas Nanchin Dala"
+        },
+        {
+          "party": "DLA",
+          "name": "Yusuf Sani Umar",
+          "running_mate": "Datit Tongriang Mildred"
+        },
+        {
+          "party": "LP",
+          "name": "Nura Tanko",
+          "running_mate": "Nancwat Joseph"
+        },
+        {
+          "party": "NDC",
+          "name": "Akuns Jonathan Sunday",
+          "running_mate": "Pwajok Jonathan Jahwon"
+        },
+        {
+          "party": "NDP",
+          "name": "Yohanna Wilson Yilpan",
+          "running_mate": "Umar Zahiri Idris"
+        },
+        {
+          "party": "NRM",
+          "name": "Cosmas Jarlath",
+          "running_mate": "Kaduna Charity"
+        },
+        {
+          "party": "PDP",
+          "name": "Ropshik Kefas Wungak",
+          "running_mate": "Kim Daniel Dung"
+        },
+        {
+          "party": "SDP",
+          "name": "Dafup Simput Eagles",
+          "running_mate": "Ruth Botsha Kim,"
+        },
+        {
+          "party": "YPP",
+          "name": "Jonathan Dalong Dogara",
+          "running_mate": "Izi Ruth Odi"
+        },
+        {
+          "party": "ZLP",
+          "name": "Bingel Hurung Philomina",
+          "running_mate": "Sani Yusuf"
+        }
       ]
     },
     {
@@ -40,11 +2230,498 @@
       "election_date": "2027-02-06",
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
-      "included": false,
-      "roster_status": "pending_transcription_and_qa",
+      "included": true,
+      "roster_status": "ready",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/81d476df-5101-426b-af72-8e493dba1cb2-final-list-rivers-governorship.pdf",
-      "source_label": "INEC updated final Rivers governorship candidate list",
-      "candidates": []
+      "source_label": "INEC final list of candidates — Rivers governorship",
+      "candidates": [
+        {
+          "party": "A",
+          "name": "Chibuzor Israel Rain",
+          "running_mate": "Davies Joy Jebba Ikubogh"
+        },
+        {
+          "party": "AAC",
+          "name": "West Ivy",
+          "running_mate": "Eletuo Ezekiel Ijendu"
+        },
+        {
+          "party": "ADC",
+          "name": "Pidomson Gabriel Baritulem",
+          "running_mate": "Okumgba David Amapakaye"
+        },
+        {
+          "party": "ADP",
+          "name": "Lawson Anyanate Angel",
+          "running_mate": "Orlu Ibrahim Nyekachi"
+        },
+        {
+          "party": "APC",
+          "name": "Chinda Kingsley Ogundu",
+          "running_mate": "Jack Major Miakiapuye"
+        },
+        {
+          "party": "APGA",
+          "name": "Idoniboye-Obu Omangima",
+          "running_mate": "John-Woke Geraldine"
+        },
+        {
+          "party": "APM",
+          "name": "Whyte Churchill Dagogo",
+          "running_mate": "Badom Zaavalo"
+        },
+        {
+          "party": "APP",
+          "name": "Atata Okechukwu Kenneth",
+          "running_mate": "Dappa Kelvin"
+        },
+        {
+          "party": "BP",
+          "name": "Benjamin Abednego Oli",
+          "running_mate": "Amadi Justice"
+        },
+        {
+          "party": "DLA",
+          "name": "Warigbani Ezekiel Zebulun",
+          "running_mate": "Joseph Parry Udo"
+        },
+        {
+          "party": "LP",
+          "name": "Boms Chima Ernest",
+          "running_mate": "Jumbo Jessica Robert"
+        },
+        {
+          "party": "NDC",
+          "name": "Lilu-Briggs Dumo Owukori",
+          "running_mate": "Nwielaghi Barieenee Michael"
+        },
+        {
+          "party": "NDP",
+          "name": "Opusunju Silva",
+          "running_mate": "Darlington Derek Chibuikem Nwaigwe"
+        },
+        {
+          "party": "NNPP",
+          "name": "Pepple Wari Dienye",
+          "running_mate": "Gorgewill Abiye"
+        },
+        {
+          "party": "NRM",
+          "name": "Minaibim Harry",
+          "running_mate": "Njoku Nkwachukwu"
+        },
+        {
+          "party": "PDP",
+          "name": "Ejekwu Samuel Soni",
+          "running_mate": "Ehuwa Pirinye Kabaka"
+        },
+        {
+          "party": "PRP",
+          "name": "Kieghe Nature Dumale",
+          "running_mate": "Membere Ibigbeye Deborah"
+        },
+        {
+          "party": "SDP",
+          "name": "Ben-Gurion J. Peter",
+          "running_mate": "Ugochukwu Hekerem"
+        },
+        {
+          "party": "ZLP",
+          "name": "Hart Victor Godwin",
+          "running_mate": "Akpelu Nnamdi Aguma"
+        }
+      ]
+    },
+    {
+      "slug": "sokoto-governor-2027",
+      "title": "Governor of Sokoto State",
+      "region": "Sokoto State",
+      "election_date": "2027-02-06",
+      "open_at": "2026-12-26T00:00:00+01:00",
+      "close_at": "2027-01-04T23:59:59+01:00",
+      "included": true,
+      "roster_status": "ready",
+      "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/8414ae46-5809-422a-be27-8a4bf8b76e00-final-list-sokoto-governorship.pdf",
+      "source_label": "INEC final list of candidates — Sokoto governorship",
+      "candidates": [
+        {
+          "party": "AAC",
+          "name": "Abubakar Bello Dangaskiya",
+          "running_mate": "Sani Bello"
+        },
+        {
+          "party": "ADC",
+          "name": "Manir Muhammad Dan'Iya",
+          "running_mate": "Isah Bello Ambarura"
+        },
+        {
+          "party": "ADP",
+          "name": "Sarkin Larabawa Nasiru",
+          "running_mate": "Muawuya Aliyu Hussaini"
+        },
+        {
+          "party": "APC",
+          "name": "Aliyu Ahmed Sokoto",
+          "running_mate": "Mohammed Gobir Idris"
+        },
+        {
+          "party": "APGA",
+          "name": "Ibrahim Mansur Gada",
+          "running_mate": "Bello Wadata"
+        },
+        {
+          "party": "APM",
+          "name": "Abubakar Haruna",
+          "running_mate": "Hauwau Isah Bello"
+        },
+        {
+          "party": "APP",
+          "name": "Sidi Almustapha Ahmed",
+          "running_mate": "Muhd Danmowa Hajiya Luba"
+        },
+        {
+          "party": "LP",
+          "name": "Haliru Abubakar Dikko",
+          "running_mate": "Jamilu Adamu"
+        },
+        {
+          "party": "NDC",
+          "name": "Aliyu Shamsudeen",
+          "running_mate": "Ahmad Tukur Aminu"
+        },
+        {
+          "party": "NDP",
+          "name": "Auwal Umar",
+          "running_mate": "Shehu Muhammad Akwara"
+        },
+        {
+          "party": "NNPP",
+          "name": "Malami Garba",
+          "running_mate": "Shehu Kabiru"
+        },
+        {
+          "party": "NRM",
+          "name": "Aliyu Sulaiman",
+          "running_mate": "Abdullahi Sani"
+        },
+        {
+          "party": "PDP",
+          "name": "Abdullahi Sokoto",
+          "running_mate": "Abubakar Muhammed Rabah Altine"
+        },
+        {
+          "party": "PRP",
+          "name": "Mohammed Faruku Yabo",
+          "running_mate": "Hamza Yusuf"
+        },
+        {
+          "party": "SDP",
+          "name": "Maidamma Ahmed Tangaza",
+          "running_mate": "Musa Fatima"
+        },
+        {
+          "party": "YPP",
+          "name": "Shehu Ibrahim",
+          "running_mate": "Ibrahim Mansur"
+        },
+        {
+          "party": "ZLP",
+          "name": "Mu'Azu Abdullahi",
+          "running_mate": "Muhammad Habibu"
+        }
+      ]
+    },
+    {
+      "slug": "taraba-governor-2027",
+      "title": "Governor of Taraba State",
+      "region": "Taraba State",
+      "election_date": "2027-02-06",
+      "open_at": "2026-12-26T00:00:00+01:00",
+      "close_at": "2027-01-04T23:59:59+01:00",
+      "included": true,
+      "roster_status": "ready",
+      "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/a9054bdd-3b75-4fbb-9526-16c991f3e48a-final-list-taraba-governorship.pdf",
+      "source_label": "INEC final list of candidates — Taraba governorship",
+      "candidates": [
+        {
+          "party": "A",
+          "name": "Prof. Jerome Nyameh",
+          "running_mate": "Ali Ibrahim Tanimu"
+        },
+        {
+          "party": "AA",
+          "name": "Anas Muhammad",
+          "running_mate": "Ayuba Rimamtaatang Kitaka"
+        },
+        {
+          "party": "AAC",
+          "name": "Gago Magaji Bulus",
+          "running_mate": "Sokira Salihu Mbaah Njeke"
+        },
+        {
+          "party": "ADC",
+          "name": "Abubakar Umar Tutare",
+          "running_mate": "Kwetishe Haruna Kwenyan"
+        },
+        {
+          "party": "ADP",
+          "name": "Hamman Abubakar Mustapha",
+          "running_mate": "Wesley Ekanah"
+        },
+        {
+          "party": "APC",
+          "name": "Kefas Agbu",
+          "running_mate": "Ibrahim Zainab Abubakar"
+        },
+        {
+          "party": "APGA",
+          "name": "Shiddi Danjuma Usman",
+          "running_mate": "Kawuwa Sani Muhammad"
+        },
+        {
+          "party": "APM",
+          "name": "Bawa Ishaka Mohammed",
+          "running_mate": "Daren Rebecca James"
+        },
+        {
+          "party": "APP",
+          "name": "Henry Haniel Banti",
+          "running_mate": "Jamilu Aliyu"
+        },
+        {
+          "party": "BP",
+          "name": "Kabiru Bala",
+          "running_mate": "Nawukari Sonweh Adams"
+        },
+        {
+          "party": "DLA",
+          "name": "Aboki Boyonga Stephen",
+          "running_mate": "Maryam Musa Geda"
+        },
+        {
+          "party": "LP",
+          "name": "Nathan Sanda",
+          "running_mate": "Foku Ibrahim Gaddas"
+        },
+        {
+          "party": "NDC",
+          "name": "Yahaya Mohammed Sani",
+          "running_mate": "Bala Susana Alfred Kona"
+        },
+        {
+          "party": "NDP",
+          "name": "Nuhu Abubakar Atta",
+          "running_mate": "Abubakar Umar Bitako"
+        },
+        {
+          "party": "NNPP",
+          "name": "Uba Sani Abdullahi",
+          "running_mate": "Emmaunel Yakubu Luka"
+        },
+        {
+          "party": "PDP",
+          "name": "Bwacha Emmanuel",
+          "running_mate": "Zakari Aminu"
+        },
+        {
+          "party": "PRP",
+          "name": "Josiah Wukari Wasa",
+          "running_mate": "Hamman Saadu Abubakar"
+        },
+        {
+          "party": "SDP",
+          "name": "Yusuf Ali",
+          "running_mate": "Nathan Danladi"
+        },
+        {
+          "party": "YPP",
+          "name": "Sa’Ad Hassan Abubakar",
+          "running_mate": "Abdul’Alim Umar"
+        },
+        {
+          "party": "ZLP",
+          "name": "Bello Adamu",
+          "running_mate": "Yakubu Nuhu"
+        }
+      ]
+    },
+    {
+      "slug": "yobe-governor-2027",
+      "title": "Governor of Yobe State",
+      "region": "Yobe State",
+      "election_date": "2027-02-06",
+      "open_at": "2026-12-26T00:00:00+01:00",
+      "close_at": "2027-01-04T23:59:59+01:00",
+      "included": true,
+      "roster_status": "ready",
+      "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/823ae984-9a7e-46a3-a95a-8cba4fd301db-final-list-yobe-governorship.pdf",
+      "source_label": "INEC final list of candidates — Yobe governorship",
+      "candidates": [
+        {
+          "party": "ADC",
+          "name": "Kassim Gaidam",
+          "running_mate": "Kori Lawan Mohammed"
+        },
+        {
+          "party": "ADP",
+          "name": "Mohammed Nasiru Saleh",
+          "running_mate": "Haruna Saleh Lawan"
+        },
+        {
+          "party": "APC",
+          "name": "Wali Baba Mallam",
+          "running_mate": "Samanja Saleh"
+        },
+        {
+          "party": "APM",
+          "name": "Ibrahim Idrissa Madaki",
+          "running_mate": "Bukar Hamza Kolo"
+        },
+        {
+          "party": "APP",
+          "name": "Adamu Umar",
+          "running_mate": "Zarau Hassan Daya"
+        },
+        {
+          "party": "LP",
+          "name": "Kolomi Aji",
+          "running_mate": "Yawale Hassan"
+        },
+        {
+          "party": "NDC",
+          "name": "Ibrahim Mallam Shuaibu",
+          "running_mate": "Modu Kalarembe"
+        },
+        {
+          "party": "NDP",
+          "name": "Umar Mohammed",
+          "running_mate": "Umar Mohammed"
+        },
+        {
+          "party": "NRM",
+          "name": "Abbagana Grema Muhammad",
+          "running_mate": "Umar Muhammad"
+        },
+        {
+          "party": "PDP",
+          "name": "Usman Abdullahi",
+          "running_mate": "Masta Goni Mallam"
+        },
+        {
+          "party": "SDP",
+          "name": "Bature Abba",
+          "running_mate": "Haruna Sale"
+        },
+        {
+          "party": "YPP",
+          "name": "Dawud Muhammad",
+          "running_mate": "Bashir Batta Abdallah"
+        },
+        {
+          "party": "ZLP",
+          "name": "Abubakar Bakura",
+          "running_mate": "Musa Mohammed Abaka"
+        }
+      ]
+    },
+    {
+      "slug": "zamfara-governor-2027",
+      "title": "Governor of Zamfara State",
+      "region": "Zamfara State",
+      "election_date": "2027-02-06",
+      "open_at": "2026-12-26T00:00:00+01:00",
+      "close_at": "2027-01-04T23:59:59+01:00",
+      "included": true,
+      "roster_status": "ready",
+      "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/04ecd651-c70b-4a05-a50e-b8cce1f4b0cc-final-list-zamfara-governorship.pdf",
+      "source_label": "INEC final list of candidates — Zamfara governorship",
+      "candidates": [
+        {
+          "party": "A",
+          "name": "Yusuf Musa Garba",
+          "running_mate": "Shinkafi Ya'U Jelani"
+        },
+        {
+          "party": "AA",
+          "name": "Tambari S. Kaya",
+          "running_mate": "Abdullahi Saratu"
+        },
+        {
+          "party": "AAC",
+          "name": "Ahmad Shehu Isah",
+          "running_mate": "Abubakar Bilyaminu"
+        },
+        {
+          "party": "ADC",
+          "name": "Shinkafi Bilyaminu Yusuf",
+          "running_mate": "Muhammad Abdulmuddalib Auwal"
+        },
+        {
+          "party": "ADP",
+          "name": "Usman Isah",
+          "running_mate": "Abdullahi Samira"
+        },
+        {
+          "party": "APC",
+          "name": "Lawal Dauda",
+          "running_mate": "Mummuni Malam Mani"
+        },
+        {
+          "party": "APGA",
+          "name": "Aliyu Bashir",
+          "running_mate": "Musa Abubakar Lawal"
+        },
+        {
+          "party": "APM",
+          "name": "Salisu Sulaiman Bungudu",
+          "running_mate": "Umar Sani"
+        },
+        {
+          "party": "APP",
+          "name": "Muazu Aminu Ab",
+          "running_mate": "Muhammed Bello Kucheri"
+        },
+        {
+          "party": "LP",
+          "name": "Yusuf Sani Danmasani",
+          "running_mate": "Sani Mailafiya Asmau"
+        },
+        {
+          "party": "NDC",
+          "name": "Marafa Kabiru Garba",
+          "running_mate": "Dan-Isah Lawal Husaini"
+        },
+        {
+          "party": "NDP",
+          "name": "Idris Musa",
+          "running_mate": "Bello Abubakak Usman"
+        },
+        {
+          "party": "NNPP",
+          "name": "Abubakar Sani",
+          "running_mate": "Salmanu Lawal"
+        },
+        {
+          "party": "NRM",
+          "name": "Sabitu Chafe Magaji",
+          "running_mate": "Yusuf Hashimu"
+        },
+        {
+          "party": "PDP",
+          "name": "Shehu-Gusau Ibrahim",
+          "running_mate": "Falale Isah Tudu"
+        },
+        {
+          "party": "PRP",
+          "name": "Abdulkarim Abubakar Sadiq",
+          "running_mate": "Halilu Sani Kaura"
+        },
+        {
+          "party": "SDP",
+          "name": "Musa Hamza",
+          "running_mate": "Bala Suleiman"
+        }
+      ]
     }
   ]
 }
