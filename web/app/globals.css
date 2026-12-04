@@ -22,23 +22,34 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #bf8051; outline-offset: 3px; }
 .site-shell { position: relative; isolation: isolate; min-height: 100vh; overflow: hidden; }
 
-/* Persistent "NOT INEC" background watermark on every page.
-   Fixed to the viewport so it stays visible while scrolling, painted behind
-   all page content (negative z-index inside the isolated .site-shell stack). */
-.not-inec-watermark {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
+/* "NOT INEC" spine: a quiet label in the page margin, part of the document
+   rather than a surface pasted over it. It scrolls with the page, sits in the
+   gutter, and only appears where there is gutter to sit in — below 1280px the
+   header and footer carry the disclaimer on their own. */
+.mock-spine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 34px;
+  display: none;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 116px;
+  border-right: 1px solid var(--line);
   pointer-events: none;
-  background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iMzIwIiB2aWV3Qm94PSIwIDAgNjQwIDMyMCI+CiAgPGcgZmlsbD0iIzllNDMzYSIgZm9udC1mYW1pbHk9IkFyaWFsLCBIZWx2ZXRpY2EsIHNhbnMtc2VyaWYiIGZvbnQtd2VpZ2h0PSI5MDAiIGZvbnQtc2l6ZT0iNTgiIGxldHRlci1zcGFjaW5nPSI0IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj4KICAgIDx0ZXh0IHg9IjE2MCIgeT0iMTIwIiB0cmFuc2Zvcm09InJvdGF0ZSgtMjQgMTYwIDEyMCkiPk5PVCBJTkVDPC90ZXh0PgogICAgPHRleHQgeD0iNDgwIiB5PSIyODAiIHRyYW5zZm9ybT0icm90YXRlKC0yNCA0ODAgMjgwKSI+Tk9UIElORUM8L3RleHQ+CiAgPC9nPgo8L3N2Zz4K");
-  background-repeat: repeat;
-  background-position: center;
-  background-size: 640px 320px;
-  opacity: 0.16;
 }
-
-@media (max-width: 640px) {
-  .not-inec-watermark { background-size: 420px 210px; opacity: 0.19; }
+.mock-spine span {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  color: var(--muted);
+  font: 9px/1 var(--mono);
+  letter-spacing: .28em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+@media (min-width: 1280px) {
+  .mock-spine { display: flex; }
 }
 .wrap { width: min(1140px, calc(100% - 64px)); margin-inline: auto; }
 .site-header { height: 76px; padding: 0 max(32px, calc((100vw - 1140px)/2)); border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 2; background: var(--paper); }
