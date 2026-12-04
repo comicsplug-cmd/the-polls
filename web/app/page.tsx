@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { LiveTally } from "@/components/LiveTally";
-import { apiConfigured, formatDate, getConfig, getElections, getTally } from "@/lib/api";
+import { formatDate, getConfig, getElections, getTally } from "@/lib/api";
 
 type Election = {
   slug: string;
@@ -62,7 +62,7 @@ export default async function HomePage() {
           <p className="poll-region">{poll.region.toUpperCase()} <span>·</span> ELECTION {formatDate(poll.election_date).toUpperCase()}</p>
           <h3>{poll.title}</h3>
           <p className="poll-card-info">{poll.candidates.length ? `${poll.candidates.length} candidate tickets in the current source list` : "Candidate list is being prepared for publication"}</p>
-          <LiveTally slug={poll.slug} initial={tallies[index]} live={apiConfigured} compact />
+          <LiveTally slug={poll.slug} initial={tallies[index]} compact />
           <div className="poll-card-footer"><a href={poll.source_url} target="_blank" rel="noreferrer">INEC source <span aria-hidden="true">↗</span></a><Link href={`/election/${poll.slug}`}>{poll.is_open ? "Vote now" : "Open ballot"} <span aria-hidden="true">→</span></Link></div>
         </article>)}
         <article className="soon-card"><span className="soon-mark" aria-hidden="true">＋</span><p className="eyebrow">GOVERNORSHIP POLLS</p><p>More state polls will appear after official INEC candidate lists are complete and checked.</p><span className="soon-caption">No National or State Assembly polls</span></article>

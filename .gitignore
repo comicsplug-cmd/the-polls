@@ -8,6 +8,8 @@
 /web/.next/
 /web/out/
 /web/.env.local
+/web/.fast/
+*.tsbuildinfo
 /backups/
 *.sqlite
 *.sqlite-shm

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { ReceiptStatus } from "@/components/ReceiptStatus";
-import { apiConfigured } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -13,5 +12,5 @@ export const metadata: Metadata = {
 
 export default async function ReceiptPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return <ReceiptStatus receiptId={id} previewOnly={!apiConfigured} />;
+  return <ReceiptStatus receiptId={id} />;
 }
