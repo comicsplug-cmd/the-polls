@@ -41,6 +41,21 @@ jobs:
       - name: Test
         run: cargo test --all-targets
 
+      # The API embeds data/seed/elections.json at compile time and the web app
+      # imports an identical copy for its offline fallback. Nothing generated the
+      # two, so they could drift silently — this fails the build if they do.
+      - name: Seed files match
+        working-directory: .
+        run: cmp data/seed/elections.json web/src/data/elections.json
+
+      - name: Audit dependencies
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+
+      - name: Cargo audit
+        run: cargo audit
+
   web:
     name: Web (Next.js)
     runs-on: ubuntu-latest
@@ -61,6 +76,13 @@ jobs:
 
       - name: Lint
         run: npm run lint
+
+      # Four vitest suites (51 tests) existed but nothing ran them.
+      - name: Test
+        run: npm test
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
 
       - name: Build
         run: npm run build

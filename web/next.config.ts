@@ -15,7 +15,12 @@ const nextConfig: NextConfig = {
     // concession low-risk. Everything else is locked to 'self'.
     const csp = [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline'",
+      // React only needs eval() for dev-mode stack reconstruction. Production
+      // never calls it, so 'unsafe-eval' is scoped to development rather than
+      // weakening the shipped policy.
+      process.env.NODE_ENV === "development"
+        ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
+        : "script-src 'self' 'unsafe-inline'",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data:",
       "font-src 'self' data:",

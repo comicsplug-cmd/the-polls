@@ -101,7 +101,7 @@ export function VotePanel({ slug, candidates, isOpen, closed, openAt, included, 
       <div><strong>{closed ? "This poll has closed" : included ? (demoMode ? "Test-mode ballot preview" : "Interactive ballot preview") : "This poll is not included yet"}</strong><span>{closed ? "Standings are now read-only and the final count stands. Receipts remain available." : included ? (demoMode ? "Payments use Paystack test keys only. Selecting a ticket and paying moves no real money." : `Voting is planned to open ${openDate}, if launch checks are complete. Selecting a ticket here does not submit or save a ballot.`) : "The roster and poll launch checks must be complete before voting can open."}</span></div>
     </div> : null}
 
-    <div className="form-intro"><p className="eyebrow">STEP 1 OF 3</p><h2>Choose one ticket</h2><p>Select a candidate from the official source list. You can search by name or party.</p></div>
+    <div className="form-intro"><p className="eyebrow">STEP 1 OF 3</p><h2>Choose one ticket</h2><p>Select one candidate from the official source list. A ballot costs <strong>₦100</strong> plus Paystack’s fee, shown in full before you confirm.</p></div>
     {candidates.length ? <>
       {candidates.length > 8 ? <label className="candidate-search-label" htmlFor="candidate-search">Find a candidate or party
         <input id="candidate-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search names or party codes" autoComplete="off" />
@@ -123,11 +123,11 @@ export function VotePanel({ slug, candidates, isOpen, closed, openAt, included, 
         <div className="form-intro"><p className="eyebrow">STEP 2 OF 3</p><h3>Payment and location</h3><p>Location is optional. Paystack hosts the secure payment page.</p></div>
         <label className="field-label" htmlFor="country">Country <span>Optional</span></label>
         <select id="country" value={countryCode} onChange={(event) => { setCountryCode(event.target.value); setStateCode(""); }}>
-          <option value="">Prefer not to say</option><option value="NG">Nigeria</option><option value="GH">Ghana</option><option value="KE">Kenya</option><option value="ZA">South Africa</option><option value="GB">United Kingdom</option><option value="US">United States</option>
+          <option value="">Not specified</option><option value="NG">Nigeria</option><option value="GH">Ghana</option><option value="KE">Kenya</option><option value="ZA">South Africa</option><option value="GB">United Kingdom</option><option value="US">United States</option>
         </select>
         {countryCode === "NG" ? <><label className="field-label state-select-label" htmlFor="state">State or territory <span>Optional</span></label>
           <select id="state" value={stateCode} onChange={(event) => setStateCode(event.target.value)}>
-            <option value="">Prefer not to say</option>{states.map(([code, name]) => <option value={code} key={code}>{name}</option>)}
+            <option value="">Not specified</option>{states.map(([code, name]) => <option value={code} key={code}>{name}</option>)}
           </select></> : null}
         <fieldset className="channel-select">
           <legend className="field-label">Choose a payment method</legend>

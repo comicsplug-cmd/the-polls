@@ -1159,16 +1159,7 @@ async fn paystack_webhook(
             .pointer("/data/reference")
             .and_then(Value::as_str)
             .unwrap_or("");
-        let event_source = format!(
-            "{}:{}:{}",
-            event_type,
-            reference,
-            value
-                .pointer("/data/id")
-                .map(Value::to_string)
-                .unwrap_or_default()
-        );
-        let event_key = hex::encode(Sha256::digest(event_source.as_bytes()));
+        let event_key = webhook_event_key(event_type, reference, &value);
         let mut tx = match state.db.begin().await {
             Ok(tx) => tx,
             Err(_) => {
@@ -1225,16 +1216,7 @@ async fn paystack_webhook(
     if known.is_none() {
         return (StatusCode::OK, "ignored").into_response();
     }
-    let event_source = format!(
-        "{}:{}:{}",
-        event_type,
-        reference,
-        value
-            .pointer("/data/id")
-            .map(Value::to_string)
-            .unwrap_or_default()
-    );
-    let event_key = hex::encode(Sha256::digest(event_source.as_bytes()));
+    let event_key = webhook_event_key(event_type, reference, &value);
     match settle_reference(&state, reference, Some((event_key, event_type))).await {
         Ok(_) => (StatusCode::OK, "ok").into_response(),
         Err(_) => ApiError::response(
@@ -1691,11 +1673,13 @@ async fn admin_login(
     ) {
         return rate_limited("Too many sign-in attempts. Try again in ten minutes.");
     }
-    let hash = match state.config.admin_password_hash.as_ref() {
-        Some(h) if req.username == state.config.admin_username => h,
-        _ => return ApiError::response(StatusCode::UNAUTHORIZED, "Invalid credentials"),
+    let Some(configured) = state.config.admin_password_hash.as_ref() else {
+        return ApiError::response(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Admin authentication is not configured",
+        );
     };
-    let parsed_hash = match argon2::PasswordHash::new(hash) {
+    let parsed_hash = match argon2::PasswordHash::new(configured) {
         Ok(p) => p,
         Err(_) => {
             return ApiError::response(
@@ -1704,10 +1688,14 @@ async fn admin_login(
             );
         }
     };
-    let valid = argon2::Argon2::default()
+    // Verify the password even when the username is wrong. Returning early on a
+    // bad username made that branch measurably faster and skipped the hash
+    // entirely, which is a free oracle for guessing the operator's username.
+    let username_ok = req.username == state.config.admin_username;
+    let password_ok = argon2::Argon2::default()
         .verify_password(req.password.as_bytes(), &parsed_hash)
         .is_ok();
-    if !valid {
+    if !(username_ok && password_ok) {
         return ApiError::response(StatusCode::UNAUTHORIZED, "Invalid credentials");
     }
     let Some(key) = state.config.admin_session_hmac_key.as_ref() else {
@@ -2269,11 +2257,19 @@ fn vote_code_for(key: &str, election_id: i64, provider_transaction_id: &str) -> 
 /// Client address for rate limiting. Behind Caddy the right-most
 /// `X-Forwarded-For` entry is the peer Caddy saw; taking the right-most value
 /// avoids trusting a header the client prepended.
+/// The rate-limit bucket key for a request.
+///
+/// Takes the **leftmost** `X-Forwarded-For` entry: that is the original client,
+/// and every hop appends to the right of it. This used to read the rightmost
+/// entry, which is correct only when Caddy is the sole proxy — add a CDN or a
+/// load balancer and the rightmost value becomes the edge, collapsing every
+/// visitor into one bucket (so one attacker can exhaust `vote-init` for
+/// everyone and lock the operator out of `admin-login`).
 fn client_key(headers: &HeaderMap) -> String {
     headers
         .get("x-forwarded-for")
         .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.rsplit(',').next())
+        .and_then(|value| value.split(',').next())
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .or_else(|| {
@@ -2297,6 +2293,19 @@ fn parse_date(value: &str) -> Option<DateTime<Utc>> {
     DateTime::parse_from_rfc3339(value)
         .ok()
         .map(|d| d.with_timezone(&Utc))
+}
+
+/// Idempotency key for a webhook delivery: type + reference + provider event id.
+/// Both the `charge.success` and `bank.transfer.rejected` branches built this by
+/// hand; one helper keeps them from drifting apart.
+fn webhook_event_key(event_type: &str, reference: &str, value: &Value) -> String {
+    let event_id = value
+        .pointer("/data/id")
+        .map(Value::to_string)
+        .unwrap_or_default();
+    hex::encode(Sha256::digest(
+        format!("{}:{}:{}", event_type, reference, event_id).as_bytes(),
+    ))
 }
 
 fn hmac256(key: &str, value: &str) -> String {

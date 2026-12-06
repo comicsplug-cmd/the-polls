@@ -38,14 +38,18 @@ export function LiveTally({ slug, initial, compact = false }: { slug: string; in
   const leaders = leadersOf(sorted);
   const shown = compact ? sorted.slice(0, 4) : sorted;
   const hiddenCount = sorted.length - shown.length;
+  // With nothing counted every bar is 0% wide, which looks identical to data that
+  // failed to arrive. `is-empty` suppresses the bars so the zero state reads as
+  // "no votes yet" rather than as a broken panel.
+  const isEmpty = tally.total_counted === 0;
 
   return (
-    <section className={`tally-section ${compact ? "tally-compact" : ""}`} aria-labelledby={headingId}>
+    <section className={`tally-section ${compact ? "tally-compact" : ""} ${isEmpty ? "is-empty" : ""}`} aria-labelledby={headingId}>
       <div className="section-heading tally-heading">
         <div><p className="eyebrow">{compact ? "POLL STANDINGS" : "THE COUNT"}</p><h2 id={headingId}>{tally.preview_only ? "Preview standings" : compact ? "Who's leading?" : "Live standings"}</h2></div>
         <p className="count-total"><strong>{tally.total_counted.toLocaleString("en-NG")}</strong><span>counted ballots</span></p>
       </div>
-      {tally.total_counted === 0 ? <p className="empty-tally">No ballots counted yet. Verified payments will appear here.</p> : null}
+      {isEmpty ? <p className="empty-tally">No ballots counted yet. Verified payments appear here as they settle.</p> : null}
       {shown.length ? <ol className="tally-list" aria-label="Candidate standings">
         {shown.map((row) => {
           const share = sharePercent(row.total, tally.total_counted);
