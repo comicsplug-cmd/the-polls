@@ -137,6 +137,19 @@ jobs:
       # three things that identify the cause: service events, the stopped
       # task's exit code and reason, and the tail of its log stream.
       - name: Wait for services to stabilize
+        # The API runs exactly one task, because two would race on the same
+        # SQLite file on EFS. With MaximumPercent 100 that forces a
+        # stop-then-start rollout: the old task dies, the new one needs the
+        # 120s health grace period plus two 30s checks, and only then does the
+        # deployment complete. Both services roll in sequence, so a healthy
+        # deploy can legitimately take close to ten minutes — exactly the
+        # default budget of this waiter. A rollout that was going to succeed
+        # has already been reported as failed once for that reason, so the
+        # budget is doubled rather than left at a value the normal path can
+        # graze. Failures now print their cause, so a longer wait costs
+        # nothing but time.
+        env:
+          AWS_MAX_ATTEMPTS: 80
         run: |
           if aws ecs wait services-stable \
             --cluster "$PROJECT_NAME" \
