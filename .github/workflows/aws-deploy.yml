@@ -129,8 +129,45 @@ jobs:
             --service "$PROJECT_NAME-web" \
             --force-new-deployment >/dev/null
 
+      # `aws ecs wait services-stable` gives up after ten minutes and reports
+      # nothing but "Max attempts exceeded". That tells you a service is
+      # unhappy but not which one, why the task stopped, or what it printed
+      # before dying — and the answer only exists in CloudWatch, which is gone
+      # from the console by the time anyone looks. So on failure, dump the
+      # three things that identify the cause: service events, the stopped
+      # task's exit code and reason, and the tail of its log stream.
       - name: Wait for services to stabilize
         run: |
-          aws ecs wait services-stable \
+          if aws ecs wait services-stable \
             --cluster "$PROJECT_NAME" \
-            --services "$PROJECT_NAME-api" "$PROJECT_NAME-web"
+            --services "$PROJECT_NAME-api" "$PROJECT_NAME-web"; then
+            exit 0
+          fi
+
+          echo "::error::Services did not stabilize within the waiter budget."
+          for svc in "$PROJECT_NAME-api" "$PROJECT_NAME-web"; do
+            echo "===== $svc events ====="
+            aws ecs describe-services --cluster "$PROJECT_NAME" --services "$svc" \
+              --query 'services[0].events[0:12].[createdAt,message]' --output table || true
+            echo "===== $svc deployments ====="
+            aws ecs describe-services --cluster "$PROJECT_NAME" --services "$svc" \
+              --query 'services[0].deployments[].[status,runningCount,desiredCount,failedTasks,rolloutState,rolloutStateReason]' \
+              --output table || true
+          done
+
+          echo "===== stopped API tasks ====="
+          for task in $(aws ecs list-tasks --cluster "$PROJECT_NAME" \
+              --service-name "$PROJECT_NAME-api" --desired-status STOPPED \
+              --query 'taskArns[0:3]' --output text 2>/dev/null); do
+            aws ecs describe-tasks --cluster "$PROJECT_NAME" --tasks "$task" \
+              --query 'tasks[0].{stoppedReason:stoppedReason,stopCode:stopCode,containers:containers[].{name:name,exitCode:exitCode,reason:reason}}' \
+              --output json || true
+          done
+
+          echo "===== API container log tail ====="
+          aws logs tail "/ecs/$PROJECT_NAME/api" --since 30m --format short || true
+
+          echo "===== web container log tail ====="
+          aws logs tail "/ecs/$PROJECT_NAME/web" --since 30m --format short || true
+
+          exit 1
