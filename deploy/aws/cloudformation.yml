@@ -464,6 +464,15 @@ Resources:
       UnhealthyThresholdCount: 3
       Matcher:
         HttpCode: "200"
+      # The service runs a single task, so a deploy has to stop the old task
+      # before it can start the new one. At the 300s default the old task sat
+      # draining for six minutes with nothing running behind it — most of the
+      # deploy's wall clock, and all of it downtime. Every endpoint here
+      # answers in milliseconds, so thirty seconds is ample cover for requests
+      # still in flight.
+      TargetGroupAttributes:
+        - Key: deregistration_delay.timeout_seconds
+          Value: "30"
 
   WebTargetGroup:
     Type: AWS::ElasticLoadBalancingV2::TargetGroup
@@ -480,6 +489,9 @@ Resources:
       UnhealthyThresholdCount: 3
       Matcher:
         HttpCode: "200"
+      TargetGroupAttributes:
+        - Key: deregistration_delay.timeout_seconds
+          Value: "30"
 
   HttpListener:
     Type: AWS::ElasticLoadBalancingV2::Listener

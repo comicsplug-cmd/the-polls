@@ -129,35 +129,47 @@ jobs:
             --service "$PROJECT_NAME-web" \
             --force-new-deployment >/dev/null
 
-      # `aws ecs wait services-stable` gives up after ten minutes and reports
-      # nothing but "Max attempts exceeded". That tells you a service is
-      # unhappy but not which one, why the task stopped, or what it printed
-      # before dying — and the answer only exists in CloudWatch, which is gone
-      # from the console by the time anyone looks. So on failure, dump the
-      # three things that identify the cause: service events, the stopped
-      # task's exit code and reason, and the tail of its log stream.
+      # `aws ecs wait services-stable` gives up after forty polls of fifteen
+      # seconds — ten minutes — and reports nothing but "Max attempts
+      # exceeded". Setting AWS_MAX_ATTEMPTS does not move that budget; the
+      # waiter still stopped at exactly forty attempts. So poll by hand and
+      # hold the deadline ourselves.
+      #
+      # The budget has to be generous because of how this service rolls. The
+      # API runs exactly one task, since two would race on the same SQLite file
+      # on EFS, and MaximumPercent 100 therefore forces a stop-then-start
+      # rollout: the old task must finish draining before the new one is even
+      # started. With the target group's 300s deregistration delay that gap was
+      # six minutes on its own, and the new task then needs its 120s health
+      # grace period plus two 30s checks. One deploy completed four seconds
+      # after the built-in waiter had already declared failure.
+      #
+      # On timeout, dump what identifies the cause: service events, rollout
+      # state, the stopped task's exit code, and both log tails.
       - name: Wait for services to stabilize
-        # The API runs exactly one task, because two would race on the same
-        # SQLite file on EFS. With MaximumPercent 100 that forces a
-        # stop-then-start rollout: the old task dies, the new one needs the
-        # 120s health grace period plus two 30s checks, and only then does the
-        # deployment complete. Both services roll in sequence, so a healthy
-        # deploy can legitimately take close to ten minutes — exactly the
-        # default budget of this waiter. A rollout that was going to succeed
-        # has already been reported as failed once for that reason, so the
-        # budget is doubled rather than left at a value the normal path can
-        # graze. Failures now print their cause, so a longer wait costs
-        # nothing but time.
-        env:
-          AWS_MAX_ATTEMPTS: 80
         run: |
-          if aws ecs wait services-stable \
-            --cluster "$PROJECT_NAME" \
-            --services "$PROJECT_NAME-api" "$PROJECT_NAME-web"; then
-            exit 0
-          fi
+          is_stable() {
+            local out
+            out=$(aws ecs describe-services --cluster "$PROJECT_NAME" --services "$1" \
+              --query 'services[0].[runningCount,desiredCount,deployments[?status==`PRIMARY`]|[0].rolloutState]' \
+              --output text 2>/dev/null) || return 1
+            set -- $out
+            [ "$1" = "$2" ] && [ "$3" = "COMPLETED" ]
+          }
 
-          echo "::error::Services did not stabilize within the waiter budget."
+          deadline=$((SECONDS + 1200))
+          while :; do
+            if is_stable "$PROJECT_NAME-api" && is_stable "$PROJECT_NAME-web"; then
+              echo "Both services reached a steady state."
+              exit 0
+            fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              break
+            fi
+            sleep 15
+          done
+
+          echo "::error::Services did not stabilize within 20 minutes."
           for svc in "$PROJECT_NAME-api" "$PROJECT_NAME-web"; do
             echo "===== $svc events ====="
             aws ecs describe-services --cluster "$PROJECT_NAME" --services "$svc" \
