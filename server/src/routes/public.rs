@@ -1,0 +1,227 @@
+use crate::error::ApiError;
+use crate::models::{
+    BASE_AMOUNT_KOBO, CandidateRow, ElectionPublic, ElectionRow, TERMS_VERSION, TallyCandidate,
+    TallyResponse,
+};
+use crate::prelude::*;
+use crate::state::AppState;
+use crate::util::parse_date;
+
+pub(crate) async fn health(State(state): State<AppState>) -> Response {
+    let database_ok = sqlx::query_scalar::<_, i64>("SELECT 1")
+        .fetch_one(&state.db)
+        .await
+        .is_ok();
+    if !database_ok {
+        return ApiError::response(StatusCode::SERVICE_UNAVAILABLE, "Database unavailable");
+    }
+    let stuck_payments: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM ballots WHERE status IN ('pending','verifying') AND datetime(created_at)<=datetime('now','-15 minutes')")
+        .fetch_one(&state.db).await.unwrap_or(0);
+    let attention_refunds: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM ballots WHERE status='refund_failed'")
+            .fetch_one(&state.db)
+            .await
+            .unwrap_or(0);
+    // Operational warnings must not pull a healthy instance out of rotation.
+    // `/api/health/ready` is the load-balancer probe; this endpoint is for
+    // alerting.
+    let degraded = stuck_payments > 0 || attention_refunds > 0;
+    (
+        StatusCode::OK,
+        Json(json!({
+            "ok": true,
+            "degraded": degraded,
+            "service": "the-polls-api",
+            "mode": state.config.mode_label(),
+            "payments_ready": state.config.payments_ready(),
+            "stuck_payments": stuck_payments,
+            "refunds_needing_attention": attention_refunds
+        })),
+    )
+        .into_response()
+}
+
+pub(crate) async fn health_ready(State(state): State<AppState>) -> Response {
+    match sqlx::query_scalar::<_, i64>("SELECT 1")
+        .fetch_one(&state.db)
+        .await
+    {
+        Ok(_) => (StatusCode::OK, Json(json!({"ready": true}))).into_response(),
+        Err(_) => ApiError::response(StatusCode::SERVICE_UNAVAILABLE, "Database unavailable"),
+    }
+}
+
+pub(crate) async fn public_config(State(state): State<AppState>) -> Response {
+    let mut response = Json(json!({
+        "terms_version": TERMS_VERSION,
+        "base_amount_kobo": BASE_AMOUNT_KOBO,
+        "base_amount_ngn": 100,
+        "demo_mode": state.config.demo_mode,
+        "mode": state.config.mode_label(),
+        "payments_ready": state.config.payments_ready(),
+        "server_now": Utc::now().to_rfc3339()
+    }))
+    .into_response();
+    response.headers_mut().insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("no-store, max-age=0"),
+    );
+    response
+}
+
+pub(crate) async fn terms() -> Json<Value> {
+    Json(json!({
+        "version": TERMS_VERSION,
+        "base_amount_kobo": BASE_AMOUNT_KOBO,
+        "base_amount_ngn": 100,
+        "fee_notice": "The ballot costs ₦100. Paystack adds its processing fee at checkout; the final amount is shown by Paystack before you pay.",
+        "summary": "This is a paid mock poll, not an official election or scientific poll. No prizes or accuracy claims are made. A successful verified payment is required for one ballot. Card authorization signatures are checked for repeat cards where Paystack supplies one; other controls are soft abuse signals and cannot guarantee one person, one ballot. Late, duplicate, mismatched, or uncountable successful payments are submitted for a full refund. Paystack determines when a refund is processed."
+    }))
+}
+
+pub(crate) async fn list_elections(State(state): State<AppState>) -> Response {
+    let elections = match sqlx::query_as::<_, ElectionRow>(
+        "SELECT * FROM elections ORDER BY election_date, title",
+    )
+    .fetch_all(&state.db)
+    .await
+    {
+        Ok(rows) => rows,
+        Err(_) => {
+            return ApiError::response(StatusCode::INTERNAL_SERVER_ERROR, "Could not load polls");
+        }
+    };
+    let mut out = Vec::new();
+    for row in elections {
+        let candidates = match load_candidates(&state.db, row.id).await {
+            Ok(c) => c,
+            Err(_) => {
+                return ApiError::response(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "Could not load poll candidates",
+                );
+            }
+        };
+        out.push(public_election(&state, row, candidates));
+    }
+    Json(out).into_response()
+}
+
+pub(crate) async fn get_election(
+    State(state): State<AppState>,
+    Path(slug): Path<String>,
+) -> Response {
+    let row = match sqlx::query_as::<_, ElectionRow>("SELECT * FROM elections WHERE slug=?")
+        .bind(slug)
+        .fetch_optional(&state.db)
+        .await
+    {
+        Ok(Some(r)) => r,
+        Ok(None) => return ApiError::response(StatusCode::NOT_FOUND, "Poll not found"),
+        Err(_) => {
+            return ApiError::response(StatusCode::INTERNAL_SERVER_ERROR, "Could not load poll");
+        }
+    };
+    let candidates = match load_candidates(&state.db, row.id).await {
+        Ok(c) => c,
+        Err(_) => {
+            return ApiError::response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Could not load poll candidates",
+            );
+        }
+    };
+    Json(public_election(&state, row, candidates)).into_response()
+}
+
+pub(crate) async fn get_tally(State(state): State<AppState>, Path(slug): Path<String>) -> Response {
+    let election = match sqlx::query_as::<_, ElectionRow>("SELECT * FROM elections WHERE slug=?")
+        .bind(slug)
+        .fetch_optional(&state.db)
+        .await
+    {
+        Ok(Some(r)) => r,
+        Ok(None) => return ApiError::response(StatusCode::NOT_FOUND, "Poll not found"),
+        Err(_) => {
+            return ApiError::response(StatusCode::INTERNAL_SERVER_ERROR, "Could not load tally");
+        }
+    };
+    let mut results = match sqlx::query_as::<_, (String, String, Option<String>, i64)>(
+        "SELECT c.party,c.name,c.running_mate,COUNT(b.id) FROM candidates c LEFT JOIN ballots b ON b.candidate_id=c.id AND b.status='counted' WHERE c.election_id=? GROUP BY c.id ORDER BY COUNT(b.id) DESC,c.party")
+        .bind(election.id).fetch_all(&state.db).await {
+        Ok(rows) => rows.into_iter().map(|(party,name,running_mate,total)| TallyCandidate {party,name,running_mate,total}).collect::<Vec<_>>(),
+        Err(_) => return ApiError::response(StatusCode::INTERNAL_SERVER_ERROR, "Could not load tally"),
+    };
+    let archive = sqlx::query_as::<_, (String, String, i64)>(
+            "SELECT party,candidate_label,total FROM tally_archives WHERE election_id=? ORDER BY total DESC,party")
+            .bind(election.id).fetch_all(&state.db).await;
+    if let Ok(rows) = archive
+        && !rows.is_empty()
+    {
+        results = rows
+            .into_iter()
+            .map(|(party, name, total)| TallyCandidate {
+                party,
+                name,
+                running_mate: None,
+                total,
+            })
+            .collect();
+    }
+    let total_counted = results.iter().map(|r| r.total).sum();
+    Json(TallyResponse {
+        election: election.title,
+        total_counted,
+        updated_at: Utc::now().to_rfc3339(),
+        results,
+    })
+    .into_response()
+}
+
+pub(crate) async fn load_candidates(
+    db: &SqlitePool,
+    id: i64,
+) -> Result<Vec<CandidateRow>, sqlx::Error> {
+    sqlx::query_as::<_, CandidateRow>(
+        "SELECT id,party,name,running_mate FROM candidates WHERE election_id=? ORDER BY party",
+    )
+    .bind(id)
+    .fetch_all(db)
+    .await
+}
+
+pub(crate) fn public_election(
+    state: &AppState,
+    row: ElectionRow,
+    candidates: Vec<CandidateRow>,
+) -> ElectionPublic {
+    let now = Utc::now();
+    let demo = state.config.demo_mode;
+    let open = demo || parse_date(&row.open_at).map(|d| now >= d).unwrap_or(false);
+    let not_closed = demo
+        || (parse_date(&row.close_at).map(|d| now <= d).unwrap_or(false)
+            && row.force_closed_at.is_none());
+    // Demo mode (test keys only) deliberately ignores roster and schedule so the
+    // full payment loop can be rehearsed before launch. Live mode does not.
+    let roster_ready = demo || row.roster_status == "ready";
+    ElectionPublic {
+        slug: row.slug,
+        title: row.title,
+        region: row.region,
+        election_date: row.election_date,
+        open_at: row.open_at,
+        close_at: row.close_at,
+        server_now: now.to_rfc3339(),
+        included: row.included != 0,
+        roster_status: row.roster_status,
+        source_url: row.source_url,
+        source_label: row.source_label,
+        is_open: state.config.payments_ready()
+            && row.included != 0
+            && roster_ready
+            && open
+            && not_closed,
+        demo_mode: demo,
+        candidates,
+    }
+}
