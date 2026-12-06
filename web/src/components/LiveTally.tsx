@@ -7,7 +7,8 @@ import { leadersOf, sharePercent, sortTally } from "@/lib/tally";
 export type Tally = {
   election: string;
   total_counted: number;
-  updated_at: string;
+  /** When the tally data last changed; null when nothing has been counted. */
+  updated_at: string | null;
   preview_only?: boolean;
   results: { party: string; name: string; running_mate?: string | null; total: number }[];
 };

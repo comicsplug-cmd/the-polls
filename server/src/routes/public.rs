@@ -152,9 +152,14 @@ pub(crate) async fn get_tally(State(state): State<AppState>, Path(slug): Path<St
         Ok(rows) => rows.into_iter().map(|(party,name,running_mate,total)| TallyCandidate {party,name,running_mate,total}).collect::<Vec<_>>(),
         Err(_) => return ApiError::response(StatusCode::INTERNAL_SERVER_ERROR, "Could not load tally"),
     };
+    // A frozen archive wins over live ballots. Archives are written for polls
+    // that closed more than 60 days ago, so a settlement that lands after
+    // archival will never appear here. That is a deliberate non-guarantee: past
+    // the retention window the public record is closed, not merely old.
     let archive = sqlx::query_as::<_, (String, String, i64)>(
             "SELECT party,candidate_label,total FROM tally_archives WHERE election_id=? ORDER BY total DESC,party")
             .bind(election.id).fetch_all(&state.db).await;
+    let archived = matches!(&archive, Ok(rows) if !rows.is_empty());
     if let Ok(rows) = archive
         && !rows.is_empty()
     {
@@ -168,11 +173,31 @@ pub(crate) async fn get_tally(State(state): State<AppState>, Path(slug): Path<St
             })
             .collect();
     }
+    // Report when the data changed, not when the request was served. Returning
+    // `Utc::now()` here made a cached or stale read indistinguishable from a
+    // fresh one. Both sources are already timestamped, so ask them.
+    let updated_at = if archived {
+        sqlx::query_scalar::<_, Option<String>>(
+            "SELECT MAX(archived_at) FROM tally_archives WHERE election_id=?",
+        )
+        .bind(election.id)
+        .fetch_one(&state.db)
+        .await
+    } else {
+        sqlx::query_scalar::<_, Option<String>>(
+            "SELECT MAX(counted_at) FROM ballots WHERE election_id=? AND status='counted'",
+        )
+        .bind(election.id)
+        .fetch_one(&state.db)
+        .await
+    }
+    .ok()
+    .flatten();
     let total_counted = results.iter().map(|r| r.total).sum();
     Json(TallyResponse {
         election: election.title,
         total_counted,
-        updated_at: Utc::now().to_rfc3339(),
+        updated_at,
         results,
     })
     .into_response()

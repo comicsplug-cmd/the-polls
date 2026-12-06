@@ -54,7 +54,9 @@ pub(crate) struct TallyCandidate {
 pub(crate) struct TallyResponse {
     pub(crate) election: String,
     pub(crate) total_counted: i64,
-    pub(crate) updated_at: String,
+    /// When the tally data last changed, not when this response was built.
+    /// `None` means nothing has been counted yet.
+    pub(crate) updated_at: Option<String>,
     pub(crate) results: Vec<TallyCandidate>,
 }
 
