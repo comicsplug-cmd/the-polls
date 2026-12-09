@@ -41,6 +41,8 @@ printf 'your-strong-password' | cargo run --manifest-path server/Cargo.toml -- -
 
 Paste the printed string into the root-owned API environment file and restart the API; startup reseeds the admin row from the hash. The command refuses passwords shorter than 16 characters. Admin sign-in allows five attempts per ten minutes per client address, and existing sessions stay valid for up to eight hours.
 
+The admin console does not accept or store Paystack secret keys. On AWS, rotate `PAYSTACK_SECRET_KEY` in Secrets Manager and redeploy the API task; the console only reports whether the configured key is test, live, or missing.
+
 ## Payment incident notes
 
 - Do not count from a browser callback or webhook body alone. The API calls Paystack Verify and uses its `paid_at` value inside the atomic settlement transaction.
