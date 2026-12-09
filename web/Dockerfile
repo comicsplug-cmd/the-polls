@@ -1,6 +1,6 @@
 # Build stage. API_PROXY_TARGET is baked into the Next.js rewrites, so it must
 # be reachable from inside the web container at build and run time.
-FROM node:22-bookworm-slim AS build
+FROM node:26-bookworm-slim AS build
 
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
@@ -22,7 +22,7 @@ RUN npm run build
 
 # Runtime stage: Next.js standalone output already contains the minimal
 # node_modules it needs.
-FROM node:22-bookworm-slim AS runtime
+FROM node:26-bookworm-slim AS runtime
 
 WORKDIR /app
 ENV NODE_ENV=production \
