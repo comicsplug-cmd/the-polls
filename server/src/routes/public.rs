@@ -25,17 +25,25 @@ pub(crate) async fn health(State(state): State<AppState>) -> Response {
     // Operational warnings must not pull a healthy instance out of rotation.
     // `/api/health/ready` is the load-balancer probe; this endpoint is for
     // alerting.
-    let degraded = stuck_payments > 0 || attention_refunds > 0;
+    //
+    // The payload is deliberately thin. This endpoint is unauthenticated, so it
+    // reports *whether* something needs attention, never how much money is
+    // affected or whether live payments are switched on. The counts stay in the
+    // operator log line the reconciliation worker writes every five minutes.
+    let mut reasons = Vec::new();
+    if stuck_payments > 0 {
+        reasons.push("stuck_payments");
+    }
+    if attention_refunds > 0 {
+        reasons.push("refunds_needing_attention");
+    }
     (
         StatusCode::OK,
         Json(json!({
             "ok": true,
-            "degraded": degraded,
+            "degraded": !reasons.is_empty(),
+            "reasons": reasons,
             "service": "the-polls-api",
-            "mode": state.config.mode_label(),
-            "payments_ready": state.config.payments_ready(),
-            "stuck_payments": stuck_payments,
-            "refunds_needing_attention": attention_refunds
         })),
     )
         .into_response()
@@ -57,6 +65,7 @@ pub(crate) async fn public_config(State(state): State<AppState>) -> Response {
         "base_amount_kobo": BASE_AMOUNT_KOBO,
         "base_amount_ngn": 100,
         "demo_mode": state.config.demo_mode,
+        "open_polls_now": state.config.open_polls_now,
         "mode": state.config.mode_label(),
         "payments_ready": state.config.payments_ready(),
         "server_now": Utc::now().to_rfc3339()
@@ -146,24 +155,72 @@ pub(crate) async fn get_tally(State(state): State<AppState>, Path(slug): Path<St
             return ApiError::response(StatusCode::INTERNAL_SERVER_ERROR, "Could not load tally");
         }
     };
-    let mut results = match sqlx::query_as::<_, (String, String, Option<String>, i64)>(
-        "SELECT c.party,c.name,c.running_mate,COUNT(b.id) FROM candidates c LEFT JOIN ballots b ON b.candidate_id=c.id AND b.status='counted' WHERE c.election_id=? GROUP BY c.id ORDER BY COUNT(b.id) DESC,c.party")
-        .bind(election.id).fetch_all(&state.db).await {
-        Ok(rows) => rows.into_iter().map(|(party,name,running_mate,total)| TallyCandidate {party,name,running_mate,total}).collect::<Vec<_>>(),
-        Err(_) => return ApiError::response(StatusCode::INTERNAL_SERVER_ERROR, "Could not load tally"),
+    match load_tally(&state, &election).await {
+        Ok(tally) => Json(tally).into_response(),
+        Err(_) => ApiError::response(StatusCode::INTERNAL_SERVER_ERROR, "Could not load tally"),
+    }
+}
+
+/// Every poll's tally keyed by slug, in one response.
+///
+/// The home page previously issued one request per poll — 29 renders of the
+/// same three queries — and then started 29 independent client timers. One
+/// endpoint and one timer keeps a single home page from being the busiest
+/// client of the API.
+pub(crate) async fn list_tallies(State(state): State<AppState>) -> Response {
+    let elections = match sqlx::query_as::<_, ElectionRow>(
+        "SELECT * FROM elections ORDER BY election_date, title",
+    )
+    .fetch_all(&state.db)
+    .await
+    {
+        Ok(rows) => rows,
+        Err(_) => {
+            return ApiError::response(StatusCode::INTERNAL_SERVER_ERROR, "Could not load tallies");
+        }
     };
+    let mut tallies = serde_json::Map::with_capacity(elections.len());
+    for election in &elections {
+        match load_tally(&state, election).await {
+            Ok(tally) => {
+                if let Ok(value) = serde_json::to_value(&tally) {
+                    tallies.insert(election.slug.clone(), value);
+                }
+            }
+            Err(_) => {
+                return ApiError::response(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "Could not load tallies",
+                );
+            }
+        }
+    }
+    let mut response = Json(json!({"tallies": tallies})).into_response();
+    response.headers_mut().insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("no-store, max-age=0"),
+    );
+    response
+}
+
+pub(crate) async fn load_tally(
+    state: &AppState,
+    election: &ElectionRow,
+) -> Result<TallyResponse, sqlx::Error> {
+    let mut results = sqlx::query_as::<_, (String, String, Option<String>, i64)>(
+        "SELECT c.party,c.name,c.running_mate,COUNT(b.id) FROM candidates c LEFT JOIN ballots b ON b.candidate_id=c.id AND b.status='counted' WHERE c.election_id=? GROUP BY c.id ORDER BY COUNT(b.id) DESC,c.party")
+        .bind(election.id).fetch_all(&state.db).await?
+        .into_iter().map(|(party,name,running_mate,total)| TallyCandidate {party,name,running_mate,total}).collect::<Vec<_>>();
     // A frozen archive wins over live ballots. Archives are written for polls
     // that closed more than 60 days ago, so a settlement that lands after
     // archival will never appear here. That is a deliberate non-guarantee: past
     // the retention window the public record is closed, not merely old.
     let archive = sqlx::query_as::<_, (String, String, i64)>(
             "SELECT party,candidate_label,total FROM tally_archives WHERE election_id=? ORDER BY total DESC,party")
-            .bind(election.id).fetch_all(&state.db).await;
-    let archived = matches!(&archive, Ok(rows) if !rows.is_empty());
-    if let Ok(rows) = archive
-        && !rows.is_empty()
-    {
-        results = rows
+            .bind(election.id).fetch_all(&state.db).await?;
+    let archived = !archive.is_empty();
+    if archived {
+        results = archive
             .into_iter()
             .map(|(party, name, total)| TallyCandidate {
                 party,
@@ -194,13 +251,12 @@ pub(crate) async fn get_tally(State(state): State<AppState>, Path(slug): Path<St
     .ok()
     .flatten();
     let total_counted = results.iter().map(|r| r.total).sum();
-    Json(TallyResponse {
-        election: election.title,
+    Ok(TallyResponse {
+        election: election.title.clone(),
         total_counted,
         updated_at,
         results,
     })
-    .into_response()
 }
 
 pub(crate) async fn load_candidates(
@@ -222,7 +278,12 @@ pub(crate) fn public_election(
 ) -> ElectionPublic {
     let now = Utc::now();
     let demo = state.config.demo_mode;
-    let open = demo || parse_date(&row.open_at).map(|d| now >= d).unwrap_or(false);
+    // `OPEN_POLLS_NOW` is an explicit early-launch switch: it ignores the
+    // scheduled opening time but never bypasses the closing deadline or an
+    // operator force-close.
+    let open = demo
+        || state.config.open_polls_now
+        || parse_date(&row.open_at).map(|d| now >= d).unwrap_or(false);
     let not_closed = demo
         || (parse_date(&row.close_at).map(|d| now <= d).unwrap_or(false)
             && row.force_closed_at.is_none());

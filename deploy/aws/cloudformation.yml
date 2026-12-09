@@ -31,6 +31,14 @@ Parameters:
       Optional ACM certificate ARN covering DomainName. Must be in the same
       region as this stack.
 
+  OpenPollsNow:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: >-
+      Bypass the scheduled open_at date for an early launch. close_at,
+      force-close, roster readiness, and every payment gate still apply.
+
   ApiDesiredCount:
     Type: Number
     Default: 1
@@ -345,6 +353,8 @@ Resources:
               Value: "false"
             - Name: DEMO_MODE
               Value: "false"
+            - Name: OPEN_POLLS_NOW
+              Value: !Ref OpenPollsNow
             - Name: LEGAL_REVIEW_APPROVED
               Value: "false"
             - Name: PAYSTACK_LIVE_APPROVED

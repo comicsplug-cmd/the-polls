@@ -57,16 +57,19 @@ export function Countdown({ openAt, closeAt, isOpen, serverNow, demoMode = false
   }
 
   const serverTime = clock.now + clock.offset;
+  // An early launch opens before the published `open_at`. When the server says
+  // the poll is open, the useful clock is the close deadline, not a countdown to
+  // a date that has already been bypassed.
+  if (isOpen && serverTime <= close) {
+    const remaining = close - serverTime;
+    return (
+      <span className={`countdown ${remaining < 3_600_000 ? "countdown-soon" : ""}`}>
+        Closes in {format(remaining)}
+      </span>
+    );
+  }
   if (serverTime < open) {
     return <span className="countdown">Opens in {format(open - serverTime)}</span>;
   }
-  if (!isOpen || serverTime > close) {
-    return <span className="countdown countdown-closed">Poll closed</span>;
-  }
-  const remaining = close - serverTime;
-  return (
-    <span className={`countdown ${remaining < 3_600_000 ? "countdown-soon" : ""}`}>
-      Closes in {format(remaining)}
-    </span>
-  );
+  return <span className="countdown countdown-closed">Poll closed</span>;
 }

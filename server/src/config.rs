@@ -1,4 +1,3 @@
-use crate::models::TERMS_VERSION;
 use crate::prelude::*;
 
 #[derive(Clone)]
@@ -12,12 +11,24 @@ pub(crate) struct Config {
     pub(crate) synthetic_domain: String,
     pub(crate) device_hmac_key: Option<String>,
     pub(crate) card_fingerprint_hmac_key: Option<String>,
+    /// Separate key for the public ballot code. Falls back to the card key so
+    /// existing deployments keep resolving codes; set it to stop using one key
+    /// for two purposes.
+    pub(crate) vote_code_hmac_key: Option<String>,
     pub(crate) admin_password_hash: Option<String>,
     pub(crate) admin_session_hmac_key: Option<String>,
     pub(crate) admin_username: String,
+    /// How many proxies in front of the API we operate. Drives which
+    /// `X-Forwarded-For` entry is trusted for rate limiting. See `client_key`.
+    pub(crate) trusted_proxy_hops: usize,
     pub(crate) cookie_secure: bool,
     pub(crate) paid_polling_enabled: bool,
     pub(crate) demo_mode: bool,
+    /// Ignore the scheduled `open_at` gate while still enforcing `close_at` and
+    /// any operator force-close. Intended for an early launch, not for removing
+    /// the closing deadline.
+    pub(crate) open_polls_now: bool,
+    pub(crate) terms_approved: bool,
     pub(crate) fee_pass_through_confirmed: bool,
     pub(crate) legal_review_approved: bool,
     pub(crate) paystack_live_approved: bool,
@@ -31,6 +42,7 @@ pub(crate) struct Config {
 
 impl Config {
     pub(crate) fn from_env() -> Self {
+        let card_fingerprint_hmac_key = nonempty_env("CARD_FINGERPRINT_HMAC_KEY");
         Self {
             bind: env::var("API_BIND").unwrap_or_else(|_| "127.0.0.1:8080".into()),
             database_url: env::var("DATABASE_URL")
@@ -45,13 +57,18 @@ impl Config {
             synthetic_domain: env::var("PAYSTACK_SYNTHETIC_EMAIL_DOMAIN")
                 .unwrap_or_else(|_| "receipts.invalid".into()),
             device_hmac_key: nonempty_env("DEVICE_FINGERPRINT_HMAC_KEY"),
-            card_fingerprint_hmac_key: nonempty_env("CARD_FINGERPRINT_HMAC_KEY"),
+            vote_code_hmac_key: nonempty_env("VOTE_CODE_HMAC_KEY")
+                .or_else(|| card_fingerprint_hmac_key.clone()),
+            card_fingerprint_hmac_key,
             admin_password_hash: nonempty_env("ADMIN_PASSWORD_HASH"),
             admin_session_hmac_key: nonempty_env("ADMIN_SESSION_HMAC_KEY"),
             admin_username: env::var("ADMIN_USERNAME").unwrap_or_else(|_| "admin".into()),
+            trusted_proxy_hops: env_usize("TRUSTED_PROXY_HOPS", 1),
             cookie_secure: env_bool("COOKIE_SECURE", false),
             paid_polling_enabled: env_bool("PAID_POLLING_ENABLED", false),
             demo_mode: env_bool("DEMO_MODE", false),
+            open_polls_now: env_bool("OPEN_POLLS_NOW", false),
+            terms_approved: env_bool("TERMS_APPROVED", false),
             fee_pass_through_confirmed: env_bool("PAYSTACK_FEE_PASS_THROUGH_CONFIRMED", false),
             legal_review_approved: env_bool("LEGAL_REVIEW_APPROVED", false),
             paystack_live_approved: env_bool("PAYSTACK_LIVE_APPROVED", false),
@@ -68,7 +85,8 @@ impl Config {
     }
 
     pub(crate) fn launch_gates_complete(&self) -> bool {
-        self.legal_review_approved
+        self.terms_approved
+            && self.legal_review_approved
             && self.paystack_live_approved
             && self.roster_verification_approved
             && self.payment_refund_rehearsals_complete
@@ -84,7 +102,6 @@ impl Config {
             && self.cookie_secure
             && self.public_base_url.starts_with("https://")
             && self.api_public_url.starts_with("https://")
-            && (!TERMS_VERSION.contains("draft") || cfg!(test))
             && self
                 .paystack_secret
                 .as_deref()
@@ -124,5 +141,11 @@ pub(crate) fn env_bool(name: &str, default: bool) -> bool {
     env::var(name)
         .ok()
         .and_then(|v| v.parse::<bool>().ok())
+        .unwrap_or(default)
+}
+pub(crate) fn env_usize(name: &str, default: usize) -> usize {
+    env::var(name)
+        .ok()
+        .and_then(|v| v.trim().parse::<usize>().ok())
         .unwrap_or(default)
 }

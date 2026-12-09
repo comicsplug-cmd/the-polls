@@ -1,4 +1,5 @@
-use crate::payments::settle_reference;
+use crate::metrics::Metrics;
+use crate::payments::{request_refund, settle_reference};
 use crate::prelude::*;
 use crate::state::AppState;
 use crate::util::parse_date;
@@ -14,6 +15,50 @@ pub(crate) async fn retention_worker(state: AppState) {
             error!("privacy retention job failed: {}", error);
         }
     }
+}
+
+/// What a refund status poll learned from the provider.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum RefundRefresh {
+    /// The provider returned a record and the local row now matches it.
+    Updated,
+    /// The provider holds no refund for this reference. The request may never
+    /// have reached it, so the caller must re-issue under the same idempotency
+    /// key rather than keep polling a refund that does not exist.
+    NotFound,
+}
+
+/// Refunds that were decided but never reached the provider.
+///
+/// Settlement commits the ballot to `refund_pending` and only then calls
+/// Paystack. A crash in that gap — or a request that never left the process —
+/// leaves a paying customer with neither a counted ballot nor a refund, and
+/// nothing else retries it: the reconciliation pass below only *reads* status
+/// for rows that already carry a `refund_reference`. This closes that gap.
+pub(crate) async fn sweep_unsent_refunds(state: &AppState) -> Result<u64, sqlx::Error> {
+    let orphans = sqlx::query_as::<_, (i64, i64)>(
+        "SELECT b.id, COALESCE(p.actual_amount_kobo,p.requested_amount_kobo) \
+         FROM ballots b JOIN payments p ON p.ballot_id=b.id \
+         WHERE b.status='refund_pending' AND p.refund_reference IS NULL \
+           AND datetime(b.created_at)<=datetime('now','-10 minutes') \
+         ORDER BY b.created_at LIMIT 25",
+    )
+    .fetch_all(&state.db)
+    .await?;
+    let mut sent = 0_u64;
+    for (ballot_id, amount) in orphans {
+        if request_refund(state, ballot_id, amount).await.is_ok() {
+            sent += 1;
+        }
+    }
+    if sent > 0 {
+        Metrics::add(&state.metrics.refunds_reissued, sent);
+        error!(
+            "operations alert: re-issued {} refund request(s) that never reached the provider",
+            sent
+        );
+    }
+    Ok(sent)
 }
 
 pub(crate) async fn run_reconciliation(state: &AppState) -> Result<(), sqlx::Error> {
@@ -32,11 +77,27 @@ pub(crate) async fn run_reconciliation(state: &AppState) -> Result<(), sqlx::Err
                 .bind(&reference).execute(&state.db).await;
         }
     }
-    let refunds = sqlx::query_as::<_, (i64,String)>("SELECT p.ballot_id,p.refund_reference FROM payments p JOIN ballots b ON b.id=p.ballot_id WHERE p.refund_reference IS NOT NULL AND p.refund_status IN ('pending','processing') AND datetime(COALESCE(p.refund_last_checked_at,p.updated_at))<=datetime('now','-10 minutes') ORDER BY p.updated_at LIMIT 50")
+    let refunds = sqlx::query_as::<_, (i64,String,i64)>("SELECT p.ballot_id,p.refund_reference,COALESCE(p.actual_amount_kobo,p.requested_amount_kobo) FROM payments p JOIN ballots b ON b.id=p.ballot_id WHERE p.refund_reference IS NOT NULL AND p.refund_status IN ('pending','processing') AND datetime(COALESCE(p.refund_last_checked_at,p.updated_at))<=datetime('now','-10 minutes') ORDER BY p.updated_at LIMIT 50")
         .fetch_all(&state.db).await?;
-    for (ballot_id, reference) in refunds {
-        let _ = refresh_refund_status(state, ballot_id, &reference).await;
+    for (ballot_id, reference, amount) in refunds {
+        // A transport failure leaves the row untouched so the next tick retries
+        // the read. A provider that has no record of the reference is a
+        // different fault: the request never landed, so re-issue it. Paystack
+        // deduplicates on the reference we already stored, which is what makes
+        // the retry safe.
+        match refresh_refund_status(state, ballot_id, &reference).await {
+            Ok(RefundRefresh::NotFound) => {
+                error!(
+                    "operations alert: provider has no record of refund {}; re-issuing",
+                    reference
+                );
+                let _ = request_refund(state, ballot_id, amount).await;
+            }
+            Ok(RefundRefresh::Updated) => {}
+            Err(()) => {}
+        }
     }
+    sweep_unsent_refunds(state).await?;
     let stuck: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM ballots WHERE status IN ('pending','verifying') AND datetime(created_at)<=datetime('now','-15 minutes')")
         .fetch_one(&state.db).await?;
     let attention: i64 =
@@ -56,7 +117,7 @@ pub(crate) async fn refresh_refund_status(
     state: &AppState,
     ballot_id: i64,
     reference: &str,
-) -> Result<String, ()> {
+) -> Result<RefundRefresh, ()> {
     let Some(secret) = state.config.paystack_secret.as_ref() else {
         return Err(());
     };
@@ -72,14 +133,23 @@ pub(crate) async fn refresh_refund_status(
         .send()
         .await
         .map_err(|_| ())?;
+    if !response.status().is_success() {
+        return Err(());
+    }
     let body: Value = response.json().await.map_err(|_| ())?;
     let data = body
         .get("data")
         .and_then(Value::as_array)
         .and_then(|a| a.first())
         .cloned()
-        .or_else(|| body.get("data").filter(|v| v.is_object()).cloned())
-        .ok_or(())?;
+        .or_else(|| body.get("data").filter(|v| v.is_object()).cloned());
+    // An empty result is not a status: it means the provider never recorded
+    // this refund. Reporting it as `pending` (the old behaviour) polled a
+    // refund that would never exist. Leave the row untouched and let the
+    // caller re-issue.
+    let Some(data) = data else {
+        return Ok(RefundRefresh::NotFound);
+    };
     let provider_status = data
         .get("status")
         .and_then(Value::as_str)
@@ -103,7 +173,7 @@ pub(crate) async fn refresh_refund_status(
     };
     sqlx::query("UPDATE ballots SET status=? WHERE id=? AND status IN ('refund_pending','refunding','refund_failed')")
         .bind(ballot_status).bind(ballot_id).execute(&state.db).await.map_err(|_|())?;
-    Ok(normalized.into())
+    Ok(RefundRefresh::Updated)
 }
 
 pub(crate) async fn run_retention(db: &SqlitePool) -> Result<(), sqlx::Error> {
@@ -149,6 +219,12 @@ pub(crate) async fn run_retention(db: &SqlitePool) -> Result<(), sqlx::Error> {
     }
     sqlx::query("DELETE FROM webhook_events WHERE datetime(received_at)<=datetime(?)")
         .bind(&cutoff365)
+        .execute(&mut *tx)
+        .await?;
+    // Expired admin sessions were only ever removed by an explicit logout, so
+    // every sign-in left a row behind forever.
+    sqlx::query("DELETE FROM admin_sessions WHERE datetime(expires_at)<=datetime(?)")
+        .bind(&now)
         .execute(&mut *tx)
         .await?;
     if detached > 0 || purged > 0 {

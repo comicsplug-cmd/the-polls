@@ -22,7 +22,7 @@ pub(crate) use argon2::PasswordVerifier;
 pub(crate) use axum::{
     Json, Router,
     body::Bytes,
-    extract::{Path, Query, State},
+    extract::{ConnectInfo, Path, Query, State},
     http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{IntoResponse, Redirect, Response},
     routing::{get, post},

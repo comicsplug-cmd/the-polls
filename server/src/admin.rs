@@ -1,5 +1,6 @@
 use crate::db::audit;
 use crate::error::ApiError;
+use crate::metrics::Metrics;
 use crate::models::{
     AdminElectionRow, CloseRequest, LoginRequest, LookupRequest, RefundQueueRow, RefundRequest,
     TERMS_VERSION,
@@ -11,14 +12,19 @@ use crate::util::{client_key, ct_eq, hmac256, rate_limited};
 
 pub(crate) async fn admin_login(
     State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Json(req): Json<LoginRequest>,
 ) -> Response {
     if !state.limits.allow(
-        &format!("admin-login:{}", client_key(&headers)),
+        &format!(
+            "admin-login:{}",
+            client_key(&headers, Some(peer), state.config.trusted_proxy_hops)
+        ),
         5,
         Duration::from_secs(600),
     ) {
+        Metrics::inc(&state.metrics.rate_limited);
         return rate_limited("Too many sign-in attempts. Try again in ten minutes.");
     }
     let Some(configured) = state.config.admin_password_hash.as_ref() else {
@@ -108,8 +114,15 @@ pub(crate) async fn admin_refunds(State(state): State<AppState>, headers: Header
     if admin_session(&state, &headers, false).await.is_none() {
         return ApiError::response(StatusCode::UNAUTHORIZED, "Admin session required");
     }
-    let rows = sqlx::query_as::<_, RefundQueueRow>("SELECT b.receipt_id,e.title AS election,b.status,p.actual_amount_kobo,p.refund_status,p.refund_reference FROM ballots b JOIN elections e ON e.id=b.election_id LEFT JOIN payments p ON p.ballot_id=b.id WHERE b.status IN ('refund_pending','refunding','refund_failed') OR p.refund_status IN ('pending','needs_attention','failed') ORDER BY b.created_at")
-        .fetch_all(&state.db).await.unwrap_or_default();
+    // Never default a store failure to an empty queue. The console is the only
+    // human path to a stuck refund, and it is most likely to be opened during
+    // an incident — i.e. exactly when the database is unhealthy. An empty list
+    // here would read as "nothing to do".
+    let rows = match sqlx::query_as::<_, RefundQueueRow>("SELECT b.receipt_id,e.title AS election,b.status,p.actual_amount_kobo,p.refund_status,p.refund_reference FROM ballots b JOIN elections e ON e.id=b.election_id LEFT JOIN payments p ON p.ballot_id=b.id WHERE b.status IN ('refund_pending','refunding','refund_failed') OR p.refund_status IN ('pending','needs_attention','failed') ORDER BY b.created_at")
+        .fetch_all(&state.db).await {
+        Ok(rows) => rows,
+        Err(_) => return ApiError::response(StatusCode::INTERNAL_SERVER_ERROR, "Could not read the refund queue. This is a store fault, not an empty queue."),
+    };
     Json(json!({"refunds":rows})).into_response()
 }
 
@@ -117,7 +130,7 @@ pub(crate) async fn admin_overview(State(state): State<AppState>, headers: Heade
     if admin_session(&state, &headers, false).await.is_none() {
         return ApiError::response(StatusCode::UNAUTHORIZED, "Admin session required");
     }
-    let rows = sqlx::query_as::<_, AdminElectionRow>(
+    let rows = match sqlx::query_as::<_, AdminElectionRow>(
         "SELECT e.slug,e.title,e.open_at,e.close_at,e.included,e.roster_status,e.force_closed_at,
             (SELECT COUNT(*) FROM ballots b WHERE b.election_id=e.id AND b.status='counted') AS counted,
             (SELECT COUNT(*) FROM ballots b WHERE b.election_id=e.id AND b.status IN ('pending','verifying')) AS awaiting_payment,
@@ -126,10 +139,19 @@ pub(crate) async fn admin_overview(State(state): State<AppState>, headers: Heade
     )
     .fetch_all(&state.db)
     .await
-    .unwrap_or_default();
+    {
+        Ok(rows) => rows,
+        Err(_) => {
+            return ApiError::response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Could not read poll state. This is a store fault, not a missing roster.",
+            );
+        }
+    };
     Json(json!({
         "mode": state.config.mode_label(),
         "demo_mode": state.config.demo_mode,
+        "open_polls_now": state.config.open_polls_now,
         "payments_ready": state.config.payments_ready(),
         "launch_gates_complete": state.config.launch_gates_complete(),
         "terms_version": TERMS_VERSION,
@@ -145,9 +167,12 @@ pub(crate) async fn admin_risk_signals(
     if admin_session(&state, &headers, false).await.is_none() {
         return ApiError::response(StatusCode::UNAUTHORIZED, "Admin session required");
     }
-    let rows = sqlx::query_as::<_, (String, i64, i64)>(
+    let rows = match sqlx::query_as::<_, (String, i64, i64)>(
         "SELECT e.title,COUNT(DISTINCT b.device_fingerprint),COUNT(b.id) FROM ballots b JOIN elections e ON e.id=b.election_id WHERE b.device_fingerprint IS NOT NULL AND EXISTS (SELECT 1 FROM ballots other WHERE other.election_id=b.election_id AND other.device_fingerprint=b.device_fingerprint AND other.id<>b.id) GROUP BY e.id ORDER BY e.title"
-    ).fetch_all(&state.db).await.unwrap_or_default();
+    ).fetch_all(&state.db).await {
+        Ok(rows) => rows,
+        Err(_) => return ApiError::response(StatusCode::INTERNAL_SERVER_ERROR, "Could not read abuse signals. This is a store fault, not an empty result."),
+    };
     let signals: Vec<Value> = rows.into_iter().map(|(poll,repeated_groups,ballots)| json!({"poll":poll,"repeated_device_groups":repeated_groups,"ballots_with_repeats":ballots})).collect();
     Json(json!({"signals":signals,"notice":"These election-scoped HMAC device-token repeats are soft abuse signals only. They do not identify a person and never block a ballot."})).into_response()
 }
@@ -160,12 +185,22 @@ pub(crate) async fn admin_lookup(
     let Some(session) = admin_session(&state, &headers, true).await else {
         return ApiError::response(StatusCode::UNAUTHORIZED, "Admin session required");
     };
-    let row = sqlx::query_as::<_, (String,String,String,Option<i64>,Option<i64>,Option<String>)>(
-        "SELECT b.receipt_id,e.title,b.status,p.base_amount_kobo,p.actual_amount_kobo,p.refund_status FROM payments p JOIN ballots b ON b.id=p.ballot_id JOIN elections e ON e.id=b.election_id WHERE p.reference=?")
-        .bind(req.reference.trim()).fetch_optional(&state.db).await.unwrap_or(None);
+    let row = match sqlx::query_as::<_, (String,String,String,Option<i64>,Option<i64>,Option<i64>,Option<String>)>(
+        "SELECT b.receipt_id,e.title,b.status,p.base_amount_kobo,p.requested_amount_kobo,p.actual_amount_kobo,p.refund_status FROM payments p JOIN ballots b ON b.id=p.ballot_id JOIN elections e ON e.id=b.election_id WHERE p.reference=?")
+        .bind(req.reference.trim()).fetch_optional(&state.db).await {
+        Ok(row) => row,
+        Err(_) => return ApiError::response(StatusCode::INTERNAL_SERVER_ERROR, "Could not read the payment reference"),
+    };
     if let Some(row) = row {
+        // Anything paid above the required total is retained, not refunded
+        // automatically. Surface it so support can act on a receipt instead of
+        // discovering the surplus from a Paystack statement.
+        let surplus = match (row.5, row.4) {
+            (Some(actual), Some(requested)) if actual > requested => Some(actual - requested),
+            _ => None,
+        };
         audit(&state.db, session.1, "payment_lookup", &row.0, json!({})).await;
-        Json(json!({"receipt_id":row.0,"poll":row.1,"status":row.2,"base_amount_kobo":row.3,"actual_amount_kobo":row.4,"refund_status":row.5})).into_response()
+        Json(json!({"receipt_id":row.0,"poll":row.1,"status":row.2,"base_amount_kobo":row.3,"requested_amount_kobo":row.4,"actual_amount_kobo":row.5,"surplus_kobo":surplus,"refund_status":row.6})).into_response()
     } else {
         ApiError::response(StatusCode::NOT_FOUND, "Payment reference not found")
     }
@@ -190,10 +225,13 @@ pub(crate) async fn admin_refund(
     let Some((id, amount, status, refund_status)) = row else {
         return ApiError::response(StatusCode::NOT_FOUND, "Receipt not found");
     };
-    if amount.unwrap_or(0) <= 0
-        || !matches!(status.as_str(), "refund_pending" | "refund_failed")
-        || !matches!(refund_status.as_deref(), Some("failed" | "rejected"))
-    {
+    // A refund with no provider status has never been sent — that is exactly the
+    // stranded case a crash between settlement and the Paystack call produces,
+    // and the operator must be able to clear it by hand. `needs_attention` is
+    // deliberately excluded: the runbook resolves those in Paystack.
+    let retryable = matches!(status.as_str(), "refund_pending" | "refund_failed")
+        && matches!(refund_status.as_deref(), None | Some("failed" | "rejected"));
+    if amount.unwrap_or(0) <= 0 || !retryable {
         return ApiError::response(StatusCode::CONFLICT, "This receipt has no retryable refund");
     }
     audit(
@@ -224,8 +262,11 @@ pub(crate) async fn admin_refund_check(
             "Payment provider is not configured",
         );
     };
-    let row = sqlx::query_as::<_, (i64,Option<String>,String)>("SELECT b.id,p.refund_reference,b.status FROM ballots b JOIN payments p ON p.ballot_id=b.id WHERE b.receipt_id=?")
-        .bind(&req.receipt_id).fetch_optional(&state.db).await.unwrap_or(None);
+    let row = match sqlx::query_as::<_, (i64,Option<String>,String)>("SELECT b.id,p.refund_reference,b.status FROM ballots b JOIN payments p ON p.ballot_id=b.id WHERE b.receipt_id=?")
+        .bind(&req.receipt_id).fetch_optional(&state.db).await {
+        Ok(row) => row,
+        Err(_) => return ApiError::response(StatusCode::INTERNAL_SERVER_ERROR, "Could not read the refund record"),
+    };
     let Some((ballot_id, Some(refund_reference), _)) = row else {
         return ApiError::response(StatusCode::NOT_FOUND, "Refund reference not found");
     };

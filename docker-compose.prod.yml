@@ -1,7 +1,11 @@
 # Standalone production compose for the-polls on AWS EC2.
 #
 #   cp .env.example .env   # fill in secrets (see workspace notes)
-#   docker compose -f docker-compose.prod.yml up -d
+#   docker compose -f docker-compose.prod.yml --profile tls up -d
+#
+# The `tls` profile is not optional for a public deployment: Caddy is defined
+# behind it, so without the flag nothing is published on 80/443 and the stack is
+# only reachable from inside the Docker network.
 #
 # Images:
 #   BUILD_FROM_SOURCE=true  -> build on the server (needs ~4 GB RAM, add swap)
@@ -35,6 +39,7 @@ services:
       context: ./web
       args:
         API_PROXY_TARGET: http://api:8080
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://127.0.0.1:3000}
     restart: unless-stopped
     environment:
       PORT: "3000"

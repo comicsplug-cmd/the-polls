@@ -24,6 +24,7 @@ export type PublicConfig = {
   base_amount_kobo: number;
   base_amount_ngn: number;
   demo_mode: boolean;
+  open_polls_now: boolean;
   mode: "test" | "live";
   payments_ready: boolean;
   server_now: string;
@@ -55,6 +56,7 @@ export async function getConfig(): Promise<Feed<PublicConfig>> {
       base_amount_kobo: 10_000,
       base_amount_ngn: 100,
       demo_mode: false,
+      open_polls_now: false,
       mode: "test",
       payments_ready: false,
       server_now: new Date().toISOString(),
@@ -82,11 +84,20 @@ export async function getTally<T = unknown>(slug: string): Promise<Feed<T | null
   return { data: previewTally(slug) as T | null, status: result.status };
 }
 
-export function formatDate(value: string) {
-  return new Intl.DateTimeFormat("en-NG", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "Africa/Lagos",
-  }).format(new Date(value));
+/**
+ * Every poll's tally in one request, keyed by slug.
+ *
+ * The home page used to call `/tally` once per poll — 29 round trips per render
+ * — and then mount 29 independent client timers. One call and one timer keep a
+ * single open tab from being the busiest client of the API.
+ */
+export async function getTallies<T = unknown>(): Promise<Feed<Record<string, T>>> {
+  const result = await attempt<{ tallies: Record<string, T> }>("/tallies");
+  if (result.ok) return { data: result.data.tallies ?? {}, status: "live" };
+  const fallback: Record<string, T> = {};
+  for (const election of previewElections) {
+    const tally = previewTally(election.slug);
+    if (tally) fallback[election.slug] = tally as T;
+  }
+  return { data: fallback, status: result.status };
 }

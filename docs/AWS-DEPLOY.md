@@ -221,6 +221,13 @@ gh variable set AWS_CERTIFICATE_ARN --repo "$REPO" --body "arn:aws:acm:eu-north-
 # Optional overrides:
 # gh variable set AWS_PROJECT_NAME --repo "$REPO" --body "the-polls"
 # gh variable set AWS_STACK_NAME  --repo "$REPO" --body "the-polls"
+
+# Canonical origin for metadata, sitemap, robots, and JSON-LD. Defaults to
+# https://$AWS_DOMAIN_NAME when a domain is configured.
+gh variable set NEXT_PUBLIC_SITE_URL --repo "$REPO" --body "https://polls.example.com"
+
+# Early launch: bypass open_at, keep close_at and force-close.
+gh variable set OPEN_POLLS_NOW --repo "$REPO" --body "true"
 ```
 
 The workflow is skipped until `AWS_ROLE_ARN` and `AWS_SECRET_ARN` are present.

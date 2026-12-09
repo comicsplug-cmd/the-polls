@@ -70,7 +70,7 @@ pub(crate) fn public_status(status: &str) -> &'static str {
 }
 
 /// Accepts either the private-path receipt id (`pr_` + 128 random bits) or the
-/// Paystack-derived public ballot code (`TP26-XXXXXXXX-XXXXXXXX`). Returns the
+/// Paystack-derived public ballot code (`TP<YY>-XXXXXXXX-XXXXXXXX`). Returns the
 /// canonical value to query, or `None` for malformed input.
 pub(crate) fn normalize_public_ref(value: &str) -> Option<String> {
     let value = value.trim();
@@ -80,8 +80,15 @@ pub(crate) fn normalize_public_ref(value: &str) -> Option<String> {
     }
     let upper = value.to_ascii_uppercase();
     let parts: Vec<&str> = upper.split('-').collect();
+    // The year prefix is accepted for any two digits, not just 26: a code minted
+    // for the 2027 cycle must still resolve, and codes already handed out under
+    // an earlier prefix must keep working.
+    let prefix_ok = parts
+        .first()
+        .and_then(|part| part.strip_prefix("TP"))
+        .is_some_and(|year| year.len() == 2 && year.bytes().all(|b| b.is_ascii_digit()));
     if parts.len() == 3
-        && parts[0] == "TP26"
+        && prefix_ok
         && parts[1].len() == 8
         && parts[2].len() == 8
         && parts[1..]
@@ -93,40 +100,78 @@ pub(crate) fn normalize_public_ref(value: &str) -> Option<String> {
     None
 }
 
-pub(crate) fn vote_code_for(key: &str, election_id: i64, provider_transaction_id: &str) -> String {
+/// `TP26` for a poll closing in 2026. Derived from the poll's own close date
+/// rather than hardcoded, so the next cycle does not mint codes that read as the
+/// previous one.
+pub(crate) fn vote_code_prefix(close_at: &str) -> String {
+    let year = parse_date(close_at)
+        .map(|date| date.format("%y").to_string())
+        .unwrap_or_else(|| "26".into());
+    format!("TP{year}")
+}
+
+pub(crate) fn vote_code_for(
+    key: &str,
+    election_id: i64,
+    close_at: &str,
+    provider_transaction_id: &str,
+) -> String {
     let digest = hmac256(
         key,
         &format!("vote-code:{}:{}", election_id, provider_transaction_id),
     )
     .to_uppercase();
-    format!("TP26-{}-{}", &digest[0..8], &digest[8..16])
+    format!(
+        "{}-{}-{}",
+        vote_code_prefix(close_at),
+        &digest[0..8],
+        &digest[8..16]
+    )
 }
 
-/// Client address for rate limiting. Behind Caddy the right-most
-/// `X-Forwarded-For` entry is the peer Caddy saw; taking the right-most value
-/// avoids trusting a header the client prepended.
 /// The rate-limit bucket key for a request.
 ///
-/// Takes the **leftmost** `X-Forwarded-For` entry: that is the original client,
-/// and every hop appends to the right of it. This used to read the rightmost
-/// entry, which is correct only when Caddy is the sole proxy — add a CDN or a
-/// load balancer and the rightmost value becomes the edge, collapsing every
-/// visitor into one bucket (so one attacker can exhaust `vote-init` for
-/// everyone and lock the operator out of `admin-login`).
-pub(crate) fn client_key(headers: &HeaderMap) -> String {
-    headers
+/// `X-Forwarded-For` is a list that every hop appends to, so only the entries
+/// added by proxies we operate can be trusted. With `trusted_hops = 1` (Caddy,
+/// an ALB, or the Next rewrite in front of the API) the address we want is the
+/// **rightmost** entry — the last proxy's view of its peer. Everything to its
+/// left arrived from the client and can be forged.
+///
+/// This used to read the leftmost entry, which meant any caller could mint a
+/// fresh bucket per request by sending its own `X-Forwarded-For`. That silently
+/// disabled every limiter at once, including the only brute-force defence on
+/// the admin console. When the header carries fewer entries than we expect, or
+/// is absent, fall back to the socket peer rather than trusting the list.
+///
+/// This assumes the API is not reachable except through those proxies — true for
+/// every documented deployment (compose `expose`, a loopback bind, or an ALB).
+/// If the port is ever published directly, the header becomes forgeable again.
+pub(crate) fn client_key(
+    headers: &HeaderMap,
+    peer: Option<SocketAddr>,
+    trusted_hops: usize,
+) -> String {
+    let hops = trusted_hops.max(1);
+    if let Some(list) = headers
         .get("x-forwarded-for")
         .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.split(',').next())
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .or_else(|| {
-            headers
-                .get("x-real-ip")
-                .and_then(|value| value.to_str().ok())
-        })
-        .unwrap_or("unknown")
-        .to_owned()
+    {
+        let parts: Vec<&str> = list
+            .split(',')
+            .map(str::trim)
+            .filter(|part| !part.is_empty())
+            .collect();
+        if let Some(value) = parts
+            .len()
+            .checked_sub(hops)
+            .and_then(|index| parts.get(index))
+            .filter(|value| !value.is_empty())
+        {
+            return (*value).to_owned();
+        }
+    }
+    peer.map(|address| address.ip().to_string())
+        .unwrap_or_else(|| "unknown".into())
 }
 
 pub(crate) fn rate_limited(message: &'static str) -> Response {

@@ -1,0 +1,54 @@
+# Dependency updates.
+#
+# The payment path depends on `sqlx`, `axum`, `reqwest`, `argon2` and `next`. A
+# security release in any of them should arrive as a reviewable pull request
+# rather than as a surprise during a poll window.
+version: 2
+
+updates:
+  - package-ecosystem: cargo
+    directory: /server
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "deps(api)"
+    groups:
+      # Patch bumps arrive together; a major bump stays on its own so the
+      # migration notes get read.
+      patch-and-minor:
+        applies-to: version-updates
+        update-types: ["patch", "minor"]
+
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "deps(web)"
+    groups:
+      patch-and-minor:
+        applies-to: version-updates
+        update-types: ["patch", "minor"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "deps(ci)"
+
+  - package-ecosystem: docker
+    directory: /server
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "deps(docker)"
+
+  - package-ecosystem: docker
+    directory: /web
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "deps(docker)"

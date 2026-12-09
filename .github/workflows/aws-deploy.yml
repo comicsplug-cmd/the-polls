@@ -13,6 +13,8 @@ name: Deploy to AWS
 #   AWS_STACK_NAME     optional, defaults to "the-polls"
 #   AWS_DOMAIN_NAME    optional custom hostname, e.g. polls.example.com
 #   AWS_CERTIFICATE_ARN optional ACM certificate ARN for that hostname
+#   NEXT_PUBLIC_SITE_URL optional canonical origin; defaults to https://$AWS_DOMAIN_NAME
+#   OPEN_POLLS_NOW     optional "true" to bypass the scheduled open_at date
 #
 # The first run creates the ECR repositories, image, ECS cluster, ALB and EFS
 # volume. Later runs push fresh images and force a new ECS deployment.
@@ -48,6 +50,8 @@ jobs:
       STACK_NAME: ${{ vars.AWS_STACK_NAME || 'the-polls' }}
       SECRET_ARN: ${{ vars.AWS_SECRET_ARN }}
       DOMAIN_NAME: ${{ vars.AWS_DOMAIN_NAME }}
+      NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
+      OPEN_POLLS_NOW: ${{ vars.OPEN_POLLS_NOW }}
       CERTIFICATE_ARN: ${{ vars.AWS_CERTIFICATE_ARN }}
     steps:
       - name: Check out
@@ -93,9 +97,13 @@ jobs:
       - name: Build and push web image
         run: |
           IMAGE="$REGISTRY/$PROJECT_NAME/web"
+          SITE_URL="${NEXT_PUBLIC_SITE_URL:-}"
+          if [ -z "$SITE_URL" ] && [ -n "$DOMAIN_NAME" ]; then SITE_URL="https://$DOMAIN_NAME"; fi
+          if [ -z "$SITE_URL" ]; then SITE_URL="http://127.0.0.1:3000"; fi
           docker build \
             -f web/Dockerfile \
             --build-arg API_PROXY_TARGET=http://api:8080 \
+            --build-arg NEXT_PUBLIC_SITE_URL="$SITE_URL" \
             -t "$IMAGE:latest" \
             -t "$IMAGE:${{ github.sha }}" \
             web
@@ -107,6 +115,9 @@ jobs:
           OVERRIDES="ProjectName=$PROJECT_NAME SecretArn=$SECRET_ARN"
           if [ -n "$DOMAIN_NAME" ]; then
             OVERRIDES="$OVERRIDES DomainName=$DOMAIN_NAME"
+          fi
+          if [ -n "$OPEN_POLLS_NOW" ]; then
+            OVERRIDES="$OVERRIDES OpenPollsNow=$OPEN_POLLS_NOW"
           fi
           if [ -n "$CERTIFICATE_ARN" ]; then
             OVERRIDES="$OVERRIDES CertificateArn=$CERTIFICATE_ARN"

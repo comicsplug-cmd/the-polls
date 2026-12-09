@@ -1,7 +1,9 @@
 use crate::error::ApiError;
+use crate::metrics::Metrics;
 use crate::models::{
     BASE_AMOUNT_KOBO, CallbackQuery, ElectionRow, InitData, PaystackEnvelope, ReceiptPublic,
-    ReceiptRow, TERMS_VERSION, TransferInstructions, VoteInitRequest, VoteInitResponse,
+    ReceiptRow, SettlementResult, TERMS_VERSION, TransferInstructions, VoteInitRequest,
+    VoteInitResponse,
 };
 use crate::payments::{handle_refund_webhook, settle_reference};
 use crate::prelude::*;
@@ -14,14 +16,19 @@ use crate::util::{
 
 pub(crate) async fn init_vote(
     State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Json(input): Json<VoteInitRequest>,
 ) -> Response {
     if !state.limits.allow(
-        &format!("vote-init:{}", client_key(&headers)),
+        &format!(
+            "vote-init:{}",
+            client_key(&headers, Some(peer), state.config.trusted_proxy_hops)
+        ),
         12,
         Duration::from_secs(300),
     ) {
+        Metrics::inc(&state.metrics.rate_limited);
         return rate_limited("Too many checkout attempts. Wait a few minutes and try again.");
     }
     if !state.config.payments_ready() {
@@ -74,12 +81,20 @@ pub(crate) async fn init_vote(
         return ApiError::response(StatusCode::CONFLICT, "This poll is not accepting ballots");
     }
     let candidate: Option<i64> =
-        sqlx::query_scalar("SELECT id FROM candidates WHERE election_id=? AND party=?")
+        match sqlx::query_scalar("SELECT id FROM candidates WHERE election_id=? AND party=?")
             .bind(election.id)
             .bind(input.candidate_party.trim().to_uppercase())
             .fetch_optional(&state.db)
             .await
-            .unwrap_or(None);
+        {
+            Ok(candidate) => candidate,
+            Err(_) => {
+                return ApiError::response(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "Could not validate the candidate",
+                );
+            }
+        };
     let candidate_id = match candidate {
         Some(id) => id,
         None => return ApiError::response(StatusCode::BAD_REQUEST, "Choose a listed candidate"),
@@ -425,6 +440,14 @@ pub(crate) async fn paystack_webhook(
     }
     let event_key = webhook_event_key(event_type, reference, &value);
     match settle_reference(&state, reference, Some((event_key, event_type))).await {
+        // A delivery that changed nothing is a repeat: Paystack retries, or a
+        // concurrent worker already settled it. Counting it here is the only
+        // place it is observable — `settle_reference` short-circuits on a
+        // terminal ballot before it ever reaches the event-insert branch.
+        Ok(SettlementResult::NoChange | SettlementResult::DuplicateEvent) => {
+            Metrics::inc(&state.metrics.duplicate_webhooks);
+            (StatusCode::OK, "ok").into_response()
+        }
         Ok(_) => (StatusCode::OK, "ok").into_response(),
         Err(_) => ApiError::response(
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -435,14 +458,19 @@ pub(crate) async fn paystack_webhook(
 
 pub(crate) async fn paystack_callback(
     State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Query(query): Query<CallbackQuery>,
 ) -> Response {
     if !state.limits.allow(
-        &format!("callback:{}", client_key(&headers)),
+        &format!(
+            "callback:{}",
+            client_key(&headers, Some(peer), state.config.trusted_proxy_hops)
+        ),
         120,
         Duration::from_secs(60),
     ) {
+        Metrics::inc(&state.metrics.rate_limited);
         return rate_limited("Too many receipt checks. Wait a moment and retry.");
     }
     let Some(reference) = query.reference else {
@@ -452,6 +480,17 @@ pub(crate) async fn paystack_callback(
         ))
         .into_response();
     };
+    // This endpoint is unauthenticated and drives a provider Verify call, so the
+    // reference itself needs a bucket: one payer's reference must not be usable
+    // as a lever to hammer Paystack from a rotating set of source addresses.
+    if !state.limits.allow(
+        &format!("callback-ref:{}", reference),
+        10,
+        Duration::from_secs(60),
+    ) {
+        Metrics::inc(&state.metrics.rate_limited);
+        return rate_limited("Too many receipt checks for this reference.");
+    }
     let receipt = match sqlx::query_scalar::<_, String>("SELECT b.receipt_id FROM payments p JOIN ballots b ON b.id=p.ballot_id WHERE p.reference=?")
         .bind(&reference).fetch_optional(&state.db).await {
         Ok(Some(r)) => r,

@@ -48,6 +48,19 @@ jobs:
         working-directory: .
         run: cmp data/seed/elections.json web/src/data/elections.json
 
+      # The API rejects a checkout whose terms version is stale, and the web app
+      # carries its own copy of the same string for the offline preview. Nothing
+      # generated the two, so a bump on one side alone would silently make every
+      # preview checkout fail with "Accept the current terms".
+      - name: Terms version matches
+        working-directory: .
+        run: |
+          api_version=$(grep -oP 'TERMS_VERSION: &str = "\K[^"]+' server/src/models.rs)
+          web_version=$(grep -oP 'PREVIEW_TERMS_VERSION = "\K[^"]+' web/src/lib/api.ts)
+          echo "api=${api_version} web=${web_version}"
+          test -n "$api_version"
+          test "$api_version" = "$web_version"
+
       - name: Audit dependencies
         uses: taiki-e/install-action@v2
         with:

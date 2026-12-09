@@ -1,4 +1,5 @@
 use crate::error::ApiError;
+use crate::metrics::Metrics;
 use crate::models::{PaystackEnvelope, SettlementResult, SettlementRow, VerifiedTransaction};
 use crate::prelude::*;
 use crate::state::AppState;
@@ -128,7 +129,7 @@ pub(crate) async fn settle_reference(
     let on_time = state.config.demo_mode
         || paid_at
             .map(|p| {
-                p >= opening
+                (state.config.open_polls_now || p >= opening)
                     && p <= cutoff
                     && force_cutoff.map(|f| p <= f).unwrap_or(true)
                     && transfer_cutoff.map(|f| p <= f).unwrap_or(true)
@@ -159,12 +160,14 @@ pub(crate) async fn settle_reference(
     let should_refund = !on_time || !currency_ok || !channel_ok || !amount_ok || duplicate_card;
     // The public ballot code is derived from the verified Paystack transaction.
     // It is one-way (HMAC), election-scoped, and never reveals the candidate or
-    // the private payment reference.
+    // the private payment reference. It uses its own key where one is
+    // configured, so the card fingerprint and the ballot code are not two
+    // outputs of the same secret.
     let vote_code = state
         .config
-        .card_fingerprint_hmac_key
+        .vote_code_hmac_key
         .as_deref()
-        .map(|key| vote_code_for(key, row.election_id, &tx_data.id.to_string()));
+        .map(|key| vote_code_for(key, row.election_id, &poll_times.1, &tx_data.id.to_string()));
     sqlx::query("UPDATE payments SET actual_amount_kobo=?,fee_kobo=?,provider_transaction_id=?,paid_at=?,authorization_hash=?,updated_at=? WHERE ballot_id=?")
         .bind(actual_amount).bind(fee).bind(tx_data.id).bind(tx_data.paid_at.clone()).bind(card_hash).bind(&now).bind(row.ballot_id)
         .execute(&mut *dbtx).await.map_err(|_|())?;
@@ -186,9 +189,11 @@ pub(crate) async fn settle_reference(
     dbtx.commit().await.map_err(|_| ())?;
     if should_refund {
         let actual = actual_amount.max(0);
+        Metrics::inc(&state.metrics.refunds_requested);
         let _ = request_refund(state, row.ballot_id, actual).await;
         return Ok(SettlementResult::RefundRequired);
     }
+    Metrics::inc(&state.metrics.ballots_counted);
     Ok(SettlementResult::Counted)
 }
 

@@ -51,8 +51,12 @@ describe("normaliseReceiptId", () => {
       expect(normaliseReceiptId("TP26-1A2B3C4D5-5E6F7A8B")).toBeNull();
     });
 
-    it("rejects a code for the wrong year prefix", () => {
-      expect(normaliseReceiptId("TP27-1A2B3C4D-5E6F7A8B")).toBeNull();
+    it("accepts a code minted in the next cycle", () => {
+      expect(normaliseReceiptId("TP27-1A2B3C4D-5E6F7A8B")).toBe("TP27-1A2B3C4D-5E6F7A8B");
+    });
+
+    it("rejects a code with a non-numeric year prefix", () => {
+      expect(normaliseReceiptId("TPXX-1A2B3C4D-5E6F7A8B")).toBeNull();
     });
 
     it("rejects a code missing the separator", () => {

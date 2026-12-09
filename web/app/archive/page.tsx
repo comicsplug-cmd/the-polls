@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-export const metadata: Metadata = { title: "Poll archive", description: "Permanent archive of The Polls results and methodologies." };
+export const metadata: Metadata = {
+  title: "Poll archive",
+  description: "Permanent archive of The Polls results and methodologies.",
+  alternates: { canonical: "/archive" },
+  openGraph: { url: "/archive", title: "Poll archive", description: "Permanent archive of The Polls results and methodologies." },
+};
 
 export default function ArchivePage() {
   return <section className="archive-page wrap">

@@ -1,6 +1,6 @@
 # The Polls
 
-A mobile-first Nigerian mock-poll application built with Next.js, Axum, SQLx, and SQLite. The app is designed for a public poll window of 26 December 2026 through 4 January 2027 (WAT), subject to every launch gate in the implementation plan. It must remain in preview until the legal, roster, payment, operations, and domain gates are complete.
+A mobile-first Nigerian mock-poll application built with Next.js, Axum, SQLx, and SQLite. The scheduled public window is 26 December 2026 through 4 January 2027 (WAT), but `OPEN_POLLS_NOW=true` can open a live poll early. Paid polling must still satisfy the legal, roster, payment, operations, and domain gates before it accepts real money.
 
 ## Local development
 
@@ -24,6 +24,8 @@ Prerequisites: Rust stable, Node.js 20+, and npm.
 
 The preview has election pages and sample tallies; paid checkout stays unavailable until explicitly enabled and configured. Any credential shared in chat should be treated as exposed and replaced before integration. The Paystack secret belongs only in the API process environment.
 
+Set `NEXT_PUBLIC_SITE_URL` to the public HTTPS origin before a production build. It supplies the canonical URL used by page metadata, `sitemap.xml`, `robots.txt`, and JSON-LD; leaving it at the localhost fallback will publish localhost canonicals.
+
 ## Deploy (AWS only)
 
 Three supported AWS paths, from least to most control. All of them keep the
@@ -32,22 +34,24 @@ volume loses every ballot.
 
 ### 1. Docker Compose on EC2 (recommended)
 
-`deploy-aws.sh` at the workspace root launches a `t3.small` in `eu-north-1`,
-installs Docker, clones this repository, uploads `.env`, and starts the stack
-behind Caddy, which terminates HTTPS for `POLL_DOMAIN`.
-
 Prerequisites: an AWS account with EC2 access, a DNS record pointing at the
 instance, and ports 80/443 open.
 
+1. Provision a `t3.small` (2 GB RAM is enough to pull images; compiling the API
+   on the box needs about 4 GB, so add swap if you build there), install Docker
+   and the compose plugin, and clone this repository.
+2. Copy `.env.example` to `.env` on the instance and fill it in. It is read by
+   both containers and must be readable only by root and the service account.
+3. Point your domain's `A` record at the instance, then start the stack. **The
+   `tls` profile is required** — Caddy sits behind it, and without the flag
+   nothing is published on 80/443:
+
 ```sh
-./deploy-aws.sh launch     # keypair, security group, instance
-# point your domain's A record at the printed public IP, then
-./deploy-aws.sh deploy     # upload .env, start containers
+docker compose -f docker-compose.prod.yml --profile tls up -d
 ```
 
 Images are pulled from `ghcr.io/<owner>/<repo>` when published; set
-`BUILD_FROM_SOURCE=true` to compile on the instance instead (the script adds
-4 GB swap for the Rust build).
+`BUILD_FROM_SOURCE=true` to compile on the instance instead.
 
 The SQLite database lives in the `polls-data` volume at `/data/polls.sqlite`.
 Back it up with the procedure in `docs/OPERATIONS.md`.
@@ -74,6 +78,15 @@ Caddyfile reads `API_UPSTREAM` and `WEB_UPSTREAM` and defaults to localhost.
 - `web/`: server-rendered Next.js public site and small client islands for voting and admin operations.
 - `data/seed/elections.json`: roster seed. The file is a starting reference only; it must be checked against the current official INEC lists and QA signed off before launch. The sample governorship race is explicitly marked pending QA.
 - `deploy/`: Caddy and systemd examples for a single Linux VPS.
+
+## Endpoints worth knowing
+
+| Path | Purpose |
+|---|---|
+| `GET /api/health` | Unauthenticated. `degraded` plus a `reasons` list; `503` only when the database is down. |
+| `GET /api/health/ready` | Load-balancer probe. |
+| `GET /api/metrics` | Aggregate counters: ballots counted, refunds requested/re-issued, duplicate webhooks, rate-limit rejections. |
+| `GET /api/tallies` | Every poll's tally in one response, keyed by slug. The home page polls this once instead of once per poll. |
 
 ## Payment behavior
 
@@ -103,6 +116,10 @@ The full loop can be exercised without a live account:
 3. Start both processes and open a poll.
 
 `DEMO_MODE` refuses to work with an `sk_live_` key and is visibly labelled across the site. It bypasses roster and schedule gates so the rehearsal is possible before launch. Live mode still requires every launch gate in `Config::launch_gates_complete`.
+
+### Early opening
+
+`OPEN_POLLS_NOW=true` ignores the scheduled `open_at` date so a live poll can start ahead of its published window. It does **not** bypass `close_at`, an operator force-close, the roster gate, or any launch gate. Set it back to `false` to restore the schedule. The admin overview shows an `EARLY OPEN` chip while it is active.
 
 ### Admin access
 

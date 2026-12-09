@@ -54,6 +54,17 @@ export function VotePanel({ slug, candidates, isOpen, closed, openAt, included, 
   const selected = candidates.find((candidate) => candidate.party === party);
   const query = search.trim().toLocaleLowerCase();
   const visibleCandidates = query ? candidates.filter((candidate) => `${candidate.name} ${candidate.party} ${candidate.running_mate || ""}`.toLocaleLowerCase().includes(query)) : candidates;
+  // Why the button is unavailable, said next to it rather than only after a
+  // failed submit. `null` when the button is actually ready.
+  const hint = busy || (isOpen && party && accepted && candidates.length > 0)
+    ? null
+    : !isOpen
+      ? (closed ? "This poll has closed." : "Voting has not opened yet.")
+      : candidates.length === 0
+        ? "The candidate list is not published yet."
+        : !party
+          ? "Select a ticket to continue."
+          : "Accept the terms to continue.";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -101,7 +112,7 @@ export function VotePanel({ slug, candidates, isOpen, closed, openAt, included, 
       <div><strong>{closed ? "This poll has closed" : included ? (demoMode ? "Test-mode ballot preview" : "Interactive ballot preview") : "This poll is not included yet"}</strong><span>{closed ? "Standings are now read-only and the final count stands. Receipts remain available." : included ? (demoMode ? "Payments use Paystack test keys only. Selecting a ticket and paying moves no real money." : `Voting is planned to open ${openDate}, if launch checks are complete. Selecting a ticket here does not submit or save a ballot.`) : "The roster and poll launch checks must be complete before voting can open."}</span></div>
     </div> : null}
 
-    <div className="form-intro"><p className="eyebrow">STEP 1 OF 3</p><h2>Choose one ticket</h2><p>Select one candidate from the official source list. A ballot costs <strong>₦100</strong> plus Paystack’s fee, shown in full before you confirm.</p></div>
+    <p className="form-lede">Select one candidate from the official source list. A ballot costs <strong>₦100</strong> plus Paystack’s fee, shown in full before you confirm.</p>
     {candidates.length ? <>
       {candidates.length > 8 ? <label className="candidate-search-label" htmlFor="candidate-search">Find a candidate or party
         <input id="candidate-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search names or party codes" autoComplete="off" />
@@ -111,7 +122,7 @@ export function VotePanel({ slug, candidates, isOpen, closed, openAt, included, 
         {visibleCandidates.length ? visibleCandidates.map((candidate) => <label className={`candidate-option ${party === candidate.party ? "selected" : ""}`} key={candidate.party}>
           <input type="radio" name="candidate" value={candidate.party} checked={party === candidate.party} onChange={() => setParty(candidate.party)} />
           <span className="party-tag">{candidate.party}</span>
-          <span className="candidate-option-name">{candidate.name}<small>Running mate: {candidate.running_mate || "Not listed"}</small></span>
+          <span className="candidate-option-name">{candidate.name}<small>{candidate.running_mate || "Running mate not listed"}</small></span>
           <span className="candidate-choice-mark" aria-hidden="true">{party === candidate.party ? "✓" : ""}</span>
         </label>) : <p className="no-candidates-match">No candidate matches “{search}”. Try a name or party code.</p>}
       </fieldset>
@@ -120,7 +131,7 @@ export function VotePanel({ slug, candidates, isOpen, closed, openAt, included, 
 
     {isOpen ? <>
       <div className="vote-extras">
-        <div className="form-intro"><p className="eyebrow">STEP 2 OF 3</p><h3>Payment and location</h3><p>Location is optional. Paystack hosts the secure payment page.</p></div>
+        <div className="form-intro"><h3>Payment and location</h3><p>Location is optional. Paystack hosts the secure payment page.</p></div>
         <label className="field-label" htmlFor="country">Country <span>Optional</span></label>
         <select id="country" value={countryCode} onChange={(event) => { setCountryCode(event.target.value); setStateCode(""); }}>
           <option value="">Not specified</option><option value="NG">Nigeria</option><option value="GH">Ghana</option><option value="KE">Kenya</option><option value="ZA">South Africa</option><option value="GB">United Kingdom</option><option value="US">United States</option>
@@ -135,14 +146,15 @@ export function VotePanel({ slug, candidates, isOpen, closed, openAt, included, 
           <label className={channel === "transfer" ? "selected" : ""}><input type="radio" name="channel" value="transfer" checked={channel === "transfer"} onChange={() => setChannel("transfer")} /> <strong>Pay with Transfer</strong><span>One-time account, valid for one hour</span></label>
         </fieldset>
       </div>
-      <div className="checkout-step"><p className="eyebrow">STEP 3 OF 3</p><h3>Review and continue</h3>
+      <div className="checkout-step"><h3>Review and continue</h3>
         <p className="price-note"><strong>₦100 base ballot price.</strong> Paystack’s fee is added to your total. The final amount is shown before you confirm payment.</p>
         <label className="terms-check"><input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} /> <span>I agree to the <a href="/terms" target="_blank" rel="noreferrer">terms</a> and understand this is a mock poll, not an official election.</span></label>
       </div>
-    </> : <div className="locked-checkout"><p className="eyebrow">STEP 2 · PAYMENT</p><strong>Secure payment is locked until voting opens.</strong><span>When open, choose card or Pay with Transfer. The ₦100 base price and Paystack fee will be shown before payment.</span></div>}
+    </> : <div className="locked-checkout"><p className="eyebrow">PAYMENT</p><strong>Secure payment is locked until voting opens.</strong><span>When open, choose card or Pay with Transfer. The ₦100 base price and Paystack fee will be shown before payment.</span></div>}
 
     {error ? <p className="form-error" role="alert">{error}</p> : null}
     <button className="button button-dark full-width ballot-submit" disabled={busy || !party || candidates.length === 0 || !isOpen || !accepted}>{busy ? "Opening secure payment…" : isOpen ? `Continue to ${channel === "card" ? "card payment" : "transfer details"}` : closed ? "Poll closed" : `Voting opens ${openDate}`}</button>
+    {hint ? <p className="submit-hint">{hint}</p> : null}
     {demoMode ? <p className="demo-inline">Test mode · Paystack test keys · no real money is charged.</p> : null}
     <p className="privacy-inline">We do not ask for your name, phone number, NIN, or bank account details.</p>
   </form>;

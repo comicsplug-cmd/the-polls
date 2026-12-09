@@ -13,6 +13,11 @@ COPY . .
 ARG API_PROXY_TARGET=http://api:8080
 ENV API_PROXY_TARGET=${API_PROXY_TARGET}
 
+# Public canonical origin. It is inlined into metadata, sitemap, robots, and
+# JSON-LD at build time, so it must be the public HTTPS origin in production.
+ARG NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3000
+ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
+
 RUN npm run build
 
 # Runtime stage: Next.js standalone output already contains the minimal

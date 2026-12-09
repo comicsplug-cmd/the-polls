@@ -1,4 +1,5 @@
 use crate::config::Config;
+use crate::metrics::Metrics;
 use crate::prelude::*;
 
 #[derive(Clone)]
@@ -7,6 +8,7 @@ pub(crate) struct AppState {
     pub(crate) http: Client,
     pub(crate) config: Config,
     pub(crate) limits: RateLimits,
+    pub(crate) metrics: Arc<Metrics>,
 }
 
 /// Small in-process sliding-window limiter. One API process owns the buckets,
@@ -30,6 +32,12 @@ impl RateLimits {
                 hits.retain(|at| now.duration_since(*at) < window);
                 !hits.is_empty()
             });
+        }
+        // A caller rotating arbitrary bucket keys (forged references, many
+        // addresses) must not be able to grow this map without bound. Fail
+        // closed for new keys at the cap; existing buckets keep working.
+        if guard.len() >= 50_000 && !guard.contains_key(key) {
+            return false;
         }
         let hits = guard.entry(key.to_owned()).or_default();
         hits.retain(|at| now.duration_since(*at) < window);

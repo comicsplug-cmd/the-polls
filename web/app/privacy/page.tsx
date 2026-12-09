@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "Privacy", description: "What The Polls collects, why it is linked, and when it is detached or deleted." };
+export const metadata: Metadata = {
+  title: "Privacy",
+  description: "What The Polls collects, why it is linked, and when it is detached or deleted.",
+  alternates: { canonical: "/privacy" },
+  openGraph: { url: "/privacy", title: "Privacy", description: "What The Polls collects, why it is linked, and when it is detached or deleted." },
+};
 
 export default function PrivacyPage() {
   return <article className="document-page wrap">
