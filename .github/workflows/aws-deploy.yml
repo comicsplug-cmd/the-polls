@@ -55,7 +55,7 @@ jobs:
       CERTIFICATE_ARN: ${{ vars.AWS_CERTIFICATE_ARN }}
     steps:
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
