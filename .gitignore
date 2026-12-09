@@ -6,6 +6,7 @@
 /server/data/
 /web/node_modules/
 /web/.next/
+/.next-old-*/
 /web/out/
 /web/.env.local
 /web/.fast/

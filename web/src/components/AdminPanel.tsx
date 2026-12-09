@@ -6,7 +6,7 @@ type Refund = { receipt_id: string; election: string; status: string; actual_amo
 type Lookup = { receipt_id: string; poll: string; status: string; base_amount_kobo?: number; actual_amount_kobo?: number | null; surplus_kobo?: number | null; refund_status?: string | null };
 type RiskSignal = { poll: string; repeated_device_groups: number; ballots_with_repeats: number };
 type OverviewElection = { slug: string; title: string; open_at: string; close_at: string; included: number; roster_status: string; force_closed_at?: string | null; counted: number; awaiting_payment: number; refunds: number };
-type Overview = { mode: string; demo_mode: boolean; open_polls_now: boolean; payments_ready: boolean; launch_gates_complete: boolean; terms_version: string; elections: OverviewElection[] };
+type Overview = { mode: string; demo_mode: boolean; open_polls_now: boolean; paystack_key_mode: "test" | "live" | "unknown" | "missing"; payments_ready: boolean; launch_gates_complete: boolean; terms_version: string; elections: OverviewElection[] };
 
 export function AdminPanel() {
   const [csrf, setCsrf] = useState("");
@@ -106,12 +106,14 @@ export function AdminPanel() {
         <div className="section-heading"><div><p className="eyebrow">SYSTEM STATE</p><h2>Poll readiness</h2></div>
           <div className="admin-chips">
             <span className={overview?.demo_mode ? "admin-chip admin-chip-test" : "admin-chip"}>{overview?.mode === "live" ? "LIVE MODE" : "TEST MODE"}</span>
+            <span className={overview?.paystack_key_mode === "live" ? "admin-chip admin-chip-good" : "admin-chip"}>{overview?.paystack_key_mode === "live" ? "PAYSTACK LIVE" : overview?.paystack_key_mode === "test" ? "PAYSTACK TEST" : overview?.paystack_key_mode === "missing" ? "PAYSTACK MISSING" : "PAYSTACK UNKNOWN"}</span>
             <span className={overview?.payments_ready ? "admin-chip admin-chip-good" : "admin-chip"}>{overview?.payments_ready ? "CHECKOUT READY" : "CHECKOUT LOCKED"}</span>
             <span className={overview?.open_polls_now ? "admin-chip admin-chip-good" : "admin-chip"}>{overview?.open_polls_now ? "EARLY OPEN" : "SCHEDULED"}</span>
             <span className={overview?.launch_gates_complete ? "admin-chip admin-chip-good" : "admin-chip"}>{overview?.launch_gates_complete ? "ALL GATES SIGNED OFF" : "GATES INCOMPLETE"}</span>
           </div>
         </div>
         <p>Terms version <code>{overview?.terms_version || "loading"}</code>. {overview?.open_polls_now ? "Early-open is active: the scheduled opening time is bypassed, but the close deadline and force-close still apply." : "Polls follow their published opening and closing times."} Test mode accepts Paystack test keys only and bypasses roster and schedule gates for rehearsal.</p>
+        <p>Paystack secret is managed by the deployment environment (AWS Secrets Manager), not by this console. It is never entered or displayed here; the chip reports test, live, or missing.</p>
         {overview?.elections.length ? <div className="admin-election-list">{overview.elections.map((election) => <article key={election.slug}>
           <div><strong>{election.title}</strong><span>{election.slug} · roster {election.roster_status.replaceAll("_", " ")}</span></div>
           <div><span>Counted</span><strong>{election.counted.toLocaleString("en-NG")}</strong></div>

@@ -148,10 +148,20 @@ pub(crate) async fn admin_overview(State(state): State<AppState>, headers: Heade
             );
         }
     };
+    // The secret itself never leaves the deployment environment. The console
+    // only needs to know which mode is configured so an operator can tell a
+    // test-key preview from a live deployment.
+    let paystack_key_mode = match state.config.paystack_secret.as_deref() {
+        Some(key) if key.starts_with("sk_live_") => "live",
+        Some(key) if key.starts_with("sk_test_") => "test",
+        Some(_) => "unknown",
+        None => "missing",
+    };
     Json(json!({
         "mode": state.config.mode_label(),
         "demo_mode": state.config.demo_mode,
         "open_polls_now": state.config.open_polls_now,
+        "paystack_key_mode": paystack_key_mode,
         "payments_ready": state.config.payments_ready(),
         "launch_gates_complete": state.config.launch_gates_complete(),
         "terms_version": TERMS_VERSION,
