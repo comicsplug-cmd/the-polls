@@ -9,6 +9,8 @@ import { absoluteUrl } from "@/lib/site";
 export default function sitemap(): MetadataRoute.Sitemap {
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: absoluteUrl("/"), changeFrequency: "hourly", priority: 1 },
+    { url: absoluteUrl("/federal"), changeFrequency: "hourly", priority: 0.9 },
+    { url: absoluteUrl("/state"), changeFrequency: "hourly", priority: 0.8 },
     { url: absoluteUrl("/method"), changeFrequency: "monthly", priority: 0.7 },
     { url: absoluteUrl("/archive"), changeFrequency: "weekly", priority: 0.6 },
     { url: absoluteUrl("/privacy"), changeFrequency: "yearly", priority: 0.3 },

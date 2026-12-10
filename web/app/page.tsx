@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { DegradedNotice } from "@/components/DegradedNotice";
 import { PollGrid, type Poll } from "@/components/PollGrid";
+import { StateFinder } from "@/components/StateFinder";
 import type { Tally } from "@/components/LiveTally";
 import { getConfig, getElections, getTallies, type FeedStatus } from "@/lib/api";
 import { formatShortDate } from "@/lib/format";
@@ -52,7 +53,7 @@ export default async function HomePage() {
         <h1>Cast your ballot.<br />Follow the <em>count.</em></h1>
         <p className="hero-deck">Choose an election, select one candidate, and follow the public standings. The Polls is an independent mock poll, not an official election.</p>
         <div className="hero-actions">
-          {featuredPoll ? <Link className="button button-dark" href={`/election/${featuredPoll.slug}`}>{featuredPoll.is_open ? "Vote now" : "View the ballot"} <span aria-hidden="true">→</span></Link> : <a className="button button-dark" href="#presidential">Choose a poll <span aria-hidden="true">↓</span></a>}
+          {featuredPoll ? <Link className="button button-dark" href={`/election/${featuredPoll.slug}`}>{featuredPoll.is_open ? "Vote now" : "View the ballot"} <span aria-hidden="true">→</span></Link> : <a className="button button-dark" href="#federal">Choose a poll <span aria-hidden="true">↓</span></a>}
           <Link className="text-link" href="/method">How the count works <span aria-hidden="true">↗</span></Link>
         </div>
       </div>
@@ -71,18 +72,26 @@ export default async function HomePage() {
       <div><span>01</span>Choose an election</div><div><span>02</span>Pick one candidate</div><div><span>03</span>{votingOpen ? "Pay securely" : "Pay securely when open"}</div><div><span>04</span>Follow the live count</div>
     </section>
 
-    {presidential.length ? <section className="poll-section wrap" id="presidential">
-      <div className="section-heading"><div><p className="eyebrow">ONE NATIONAL RACE</p><h2>Presidential</h2></div><p className="heading-note">The single national contest. Open the ballot to review all {presidential[0].poll.candidates.length} candidate tickets, make a selection, and follow the count.</p></div>
+    {presidential.length ? <section className="poll-section wrap" id="federal">
+      <div className="section-heading"><div><p className="eyebrow">FEDERAL RACES</p><h2>Federal elections</h2></div><p className="heading-note">The national ballot, President first. Senate and House of Representatives races are grouped with it below and will appear here as rosters are published.</p></div>
       <PollGrid rows={presidential} initialTallies={tallies} demoMode={config.demo_mode} featured />
+      <div className="race-group-rows" aria-label="More federal races">
+        <Link className="race-group-row" href="/federal#senate">
+          <span><strong>Senate</strong><small>Senatorial district races</small></span>
+          <span className="mini-stamp">Roster not published</span>
+          <span className="race-group-row-arrow" aria-hidden="true">→</span>
+        </Link>
+        <Link className="race-group-row" href="/federal#house">
+          <span><strong>House of Representatives</strong><small>Federal constituency races</small></span>
+          <span className="mini-stamp">Roster not published</span>
+          <span className="race-group-row-arrow" aria-hidden="true">→</span>
+        </Link>
+      </div>
     </section> : null}
 
-    {governorship.length ? <section className="poll-section wrap" id="governorship">
-      <div className="section-heading"><div><p className="eyebrow">STATE BY STATE</p><h2>Governorship</h2></div><p className="heading-note">{governorship.length} states hold a governorship election in the 2027 cycle. Each ballot lists its own INEC roster, so the candidates differ from state to state.</p></div>
-      <nav className="region-jump" aria-label="Jump to a state">
-        {governorship.map(({ poll }) => <Link key={poll.slug} href={`/election/${poll.slug}`}>{poll.region.replace(/ State$/, "")}</Link>)}
-      </nav>
-      <PollGrid rows={governorship} initialTallies={tallies} demoMode={config.demo_mode} />
-      <p className="poll-section-note">Anambra, Bayelsa, Edo, Ekiti, Imo, Kogi, Ondo and Osun hold off-cycle governorship elections and are not part of the 2027 general election. No National or State Assembly polls are offered.</p>
+    {governorship.length ? <section className="poll-section wrap" id="state">
+      <div className="section-heading"><div><p className="eyebrow">STATE RACES</p><h2>Find your state</h2></div><p className="heading-note">{governorship.length} states hold a governorship election in the 2027 cycle, and State House of Assembly races are grouped with them. Each ballot lists its own INEC roster, so the candidates differ from state to state.</p></div>
+      <StateFinder polls={governorship.map(({ poll }) => poll)} />
     </section> : null}
 
     <section className="manifesto-wrap">

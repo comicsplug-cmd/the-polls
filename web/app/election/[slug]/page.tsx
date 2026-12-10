@@ -9,7 +9,7 @@ import { getConfig, getElection, getTally, type FeedStatus } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { SITE_URL, absoluteUrl } from "@/lib/site";
 
-type Candidate = { id: number; party: string; name: string; running_mate?: string | null };
+type Candidate = { id: number; party: string; name: string; running_mate?: string | null; intro?: string | null };
 type Election = { slug: string; title: string; region: string; election_date: string; open_at: string; close_at: string; server_now?: string; included: boolean; roster_status: string; source_url: string; source_label: string; is_open: boolean; demo_mode?: boolean; candidates: Candidate[] };
 
 export const dynamic = "force-dynamic";
@@ -106,11 +106,18 @@ export default async function ElectionPage({ params }: { params: Promise<{ slug:
       </aside>
     </div>
 
-    <section className="candidate-record wrap" aria-labelledby="candidate-heading" id="candidate-record">
-      <div className="section-heading"><div><p className="eyebrow">THE SOURCE RECORD</p><h2 id="candidate-heading">Candidate tickets</h2></div><span className="record-count">{election.candidates.length} RECORDS</span></div>
-      <p className="source-note">{election.candidates.length ? "Names and party affiliations follow the linked INEC source list. Spellings and eligibility remain subject to final roster verification before paid polling opens." : "The candidate roster is withheld while the official INEC list is transcribed and checked. This race is excluded from paid polling until review is complete."}</p>
-      {election.candidates.length ? <ol className="candidate-record-list">
-        {election.candidates.map((candidate, index) => <li key={candidate.party}><span className="candidate-number">{String(index + 1).padStart(2, "0")}</span><span className="party-tag">{candidate.party}</span><span className="candidate-record-name">{candidate.name}<small>Running mate · {candidate.running_mate || "not listed"}</small></span><span className="candidate-arrow" aria-hidden="true">↗</span></li>)}
+    <section className="candidate-record wrap" aria-labelledby="candidate-heading" id="candidate-introductions">
+      <div className="section-heading"><div><p className="eyebrow">THE SOURCE RECORD</p><h2 id="candidate-heading">Candidate introductions</h2></div><span className="record-count">{election.candidates.length} RECORDS</span></div>
+      <p className="source-note">{election.candidates.length ? "A short introduction for every ticket on this ballot. Names and party affiliations follow the linked INEC source list, and introductions are built from that list until sourced profiles are added. Spellings and eligibility remain subject to final roster verification before paid polling opens." : "The candidate roster is withheld while the official INEC list is transcribed and checked. This race is excluded from paid polling until review is complete."}</p>
+      {election.candidates.length ? <ol className="candidate-intro-grid">
+        {election.candidates.map((candidate, index) => <li key={candidate.party}>
+          <article className="candidate-intro-card" id={`intro-${candidate.party}`}>
+            <div className="candidate-intro-top"><span className="candidate-number">{String(index + 1).padStart(2, "0")}</span><span className="party-tag">{candidate.party}</span></div>
+            <h3>{candidate.name}</h3>
+            <p className="candidate-intro-mate">Running mate · {candidate.running_mate || "not listed"}</p>
+            <p className="candidate-intro-text">{candidate.intro?.trim() ? candidate.intro : `${candidate.name} is the ${candidate.party} candidate listed in the linked INEC source for ${election.title}${candidate.running_mate ? `, running with ${candidate.running_mate}` : ""}.`}</p>
+          </article>
+        </li>)}
       </ol> : <div className="pending-roster">OFFICIAL SOURCE LINKED · QA NOT COMPLETE</div>}
     </section>
   </>;

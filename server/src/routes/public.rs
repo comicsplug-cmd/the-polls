@@ -1,3 +1,4 @@
+use crate::config::Config;
 use crate::error::ApiError;
 use crate::models::{
     BASE_AMOUNT_KOBO, CandidateRow, ElectionPublic, ElectionRow, TERMS_VERSION, TallyCandidate,
@@ -60,14 +61,15 @@ pub(crate) async fn health_ready(State(state): State<AppState>) -> Response {
 }
 
 pub(crate) async fn public_config(State(state): State<AppState>) -> Response {
+    let effective = state.effective_config().await;
     let mut response = Json(json!({
         "terms_version": TERMS_VERSION,
         "base_amount_kobo": BASE_AMOUNT_KOBO,
         "base_amount_ngn": 100,
-        "demo_mode": state.config.demo_mode,
-        "open_polls_now": state.config.open_polls_now,
-        "mode": state.config.mode_label(),
-        "payments_ready": state.config.payments_ready(),
+        "demo_mode": effective.demo_mode,
+        "open_polls_now": effective.open_polls_now,
+        "mode": effective.mode_label(),
+        "payments_ready": effective.payments_ready(),
         "server_now": Utc::now().to_rfc3339()
     }))
     .into_response();
@@ -100,6 +102,7 @@ pub(crate) async fn list_elections(State(state): State<AppState>) -> Response {
             return ApiError::response(StatusCode::INTERNAL_SERVER_ERROR, "Could not load polls");
         }
     };
+    let effective = state.effective_config().await;
     let mut out = Vec::new();
     for row in elections {
         let candidates = match load_candidates(&state.db, row.id).await {
@@ -111,7 +114,7 @@ pub(crate) async fn list_elections(State(state): State<AppState>) -> Response {
                 );
             }
         };
-        out.push(public_election(&state, row, candidates));
+        out.push(public_election(&effective, row, candidates));
     }
     Json(out).into_response()
 }
@@ -140,7 +143,8 @@ pub(crate) async fn get_election(
             );
         }
     };
-    Json(public_election(&state, row, candidates)).into_response()
+    let effective = state.effective_config().await;
+    Json(public_election(&effective, row, candidates)).into_response()
 }
 
 pub(crate) async fn get_tally(State(state): State<AppState>, Path(slug): Path<String>) -> Response {
@@ -272,17 +276,17 @@ pub(crate) async fn load_candidates(
 }
 
 pub(crate) fn public_election(
-    state: &AppState,
+    config: &Config,
     row: ElectionRow,
     candidates: Vec<CandidateRow>,
 ) -> ElectionPublic {
     let now = Utc::now();
-    let demo = state.config.demo_mode;
+    let demo = config.demo_mode;
     // `OPEN_POLLS_NOW` is an explicit early-launch switch: it ignores the
     // scheduled opening time but never bypasses the closing deadline or an
     // operator force-close.
     let open = demo
-        || state.config.open_polls_now
+        || config.open_polls_now
         || parse_date(&row.open_at).map(|d| now >= d).unwrap_or(false);
     let not_closed = demo
         || (parse_date(&row.close_at).map(|d| now <= d).unwrap_or(false)
@@ -302,7 +306,7 @@ pub(crate) fn public_election(
         roster_status: row.roster_status,
         source_url: row.source_url,
         source_label: row.source_label,
-        is_open: state.config.payments_ready()
+        is_open: config.payments_ready()
             && row.included != 0
             && roster_ready
             && open

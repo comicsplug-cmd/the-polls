@@ -80,6 +80,10 @@ pub(crate) async fn settle_reference(
     let amount_ok =
         actual_amount >= row.base_amount_kobo && actual_amount >= row.requested_amount_kobo;
     let paid_at = tx_data.paid_at.as_deref().and_then(parse_date);
+    // Loaded before the transaction begins: settlement timing must obey the
+    // same console toggles as the public ballot, and the pool may hold only
+    // one connection (as in tests).
+    let effective = state.effective_config().await;
     let mut dbtx = state.db.begin().await.map_err(|_| ())?;
     if !paid_success {
         if matches!(
@@ -126,10 +130,10 @@ pub(crate) async fn settle_reference(
     let cutoff = parse_date(&poll_times.1).ok_or(())?;
     let force_cutoff = poll_times.2.as_deref().and_then(parse_date);
     let transfer_cutoff = poll_times.3.as_deref().and_then(parse_date);
-    let on_time = state.config.demo_mode
+    let on_time = effective.demo_mode
         || paid_at
             .map(|p| {
-                (state.config.open_polls_now || p >= opening)
+                (effective.open_polls_now || p >= opening)
                     && p <= cutoff
                     && force_cutoff.map(|f| p <= f).unwrap_or(true)
                     && transfer_cutoff.map(|f| p <= f).unwrap_or(true)

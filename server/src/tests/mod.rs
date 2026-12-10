@@ -916,6 +916,109 @@ async fn admin_sessions_require_cookie_and_csrf_token() {
 }
 
 #[tokio::test]
+async fn console_created_admin_can_login_without_the_environment_hash() {
+    let state = test_state("http://127.0.0.1:1".into()).await;
+    let operator_id =
+        sqlx::query("INSERT INTO admins(username,password_hash,active) VALUES('operator','hash',1)")
+            .execute(&state.db)
+            .await
+            .unwrap()
+            .last_insert_rowid();
+    sqlx::query("INSERT INTO admin_sessions(token_hash,admin_id,csrf_hash,expires_at,created_at) VALUES(?,?,?,?,?)")
+        .bind(hmac256("admin-session-test-key", "operator-session"))
+        .bind(operator_id)
+        .bind(hmac256("admin-session-test-key", "operator-csrf"))
+        .bind((Utc::now() + ChronoDuration::hours(1)).to_rfc3339())
+        .bind(Utc::now().to_rfc3339())
+        .execute(&state.db)
+        .await
+        .unwrap();
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        header::COOKIE,
+        HeaderValue::from_static("polls_admin=operator-session"),
+    );
+    headers.insert("x-csrf-token", HeaderValue::from_static("operator-csrf"));
+
+    let created = admin_create_account(
+        State(state.clone()),
+        headers.clone(),
+        Json(CreateAdminRequest {
+            username: "second-operator".into(),
+            password: "a-long-enough-password-123".into(),
+        }),
+    )
+    .await;
+    assert_eq!(created.status(), StatusCode::CREATED);
+
+    let short = admin_create_account(
+        State(state.clone()),
+        headers,
+        Json(CreateAdminRequest {
+            username: "third-operator".into(),
+            password: "short".into(),
+        }),
+    )
+    .await;
+    assert_eq!(short.status(), StatusCode::BAD_REQUEST);
+
+    let peer: SocketAddr = "127.0.0.1:4321".parse().unwrap();
+    let login = admin_login(
+        State(state.clone()),
+        ConnectInfo(peer),
+        HeaderMap::new(),
+        Json(LoginRequest {
+            username: "second-operator".into(),
+            password: "a-long-enough-password-123".into(),
+        }),
+    )
+    .await;
+    assert_eq!(login.status(), StatusCode::OK);
+    assert_eq!(response_json(login).await["ok"], true);
+
+    let wrong = admin_login(
+        State(state.clone()),
+        ConnectInfo(peer),
+        HeaderMap::new(),
+        Json(LoginRequest {
+            username: "second-operator".into(),
+            password: "not-the-password-456".into(),
+        }),
+    )
+    .await;
+    assert_eq!(wrong.status(), StatusCode::UNAUTHORIZED);
+
+    // With the environment bootstrap removed, a database account alone still
+    // satisfies the admin gate, while secrets and URLs stay environment-only.
+    let mut state = state;
+    state.config.admin_password_hash = None;
+    assert!(state.effective_config().await.launch_gates_complete());
+}
+
+#[tokio::test]
+async fn console_settings_override_environment_defaults() {
+    let state = test_state("http://127.0.0.1:1".into()).await;
+    assert!(state.effective_config().await.paid_polling_enabled);
+    let now = Utc::now().to_rfc3339();
+    sqlx::query("INSERT INTO admin_settings(key,value,updated_by,updated_at) VALUES('paid_polling_enabled','false',NULL,?)")
+        .bind(&now)
+        .execute(&state.db)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO admin_settings(key,value,updated_by,updated_at) VALUES('demo_mode','true',NULL,?)")
+        .bind(&now)
+        .execute(&state.db)
+        .await
+        .unwrap();
+    let effective = state.effective_config().await;
+    assert!(!effective.paid_polling_enabled);
+    assert!(effective.demo_mode);
+    assert!(!effective.payments_ready());
+    let mut config = state.config.clone();
+    assert!(!config.apply_toggle("paystack_secret", true));
+}
+
+#[tokio::test]
 async fn underpaid_card_is_refunded_even_when_the_fee_would_close_the_gap() {
     let (base, mock, server) = mock_server().await;
     let state = test_state(base).await;
@@ -1143,7 +1246,7 @@ async fn open_polls_now_opens_early_but_still_honours_the_close_deadline() {
     .await
     .unwrap();
     let candidates = load_candidates(&state.db, row.id).await.unwrap();
-    let early = public_election(&state, row, candidates);
+    let early = public_election(&state.config, row, candidates);
     assert!(early.is_open, "OPEN_POLLS_NOW must bypass a future open_at");
 
     let closed = (now - ChronoDuration::seconds(10)).to_rfc3339();
@@ -1159,7 +1262,7 @@ async fn open_polls_now_opens_early_but_still_honours_the_close_deadline() {
     .await
     .unwrap();
     let candidates = load_candidates(&state.db, row.id).await.unwrap();
-    let late = public_election(&state, row, candidates);
+    let late = public_election(&state.config, row, candidates);
     assert!(
         !late.is_open,
         "OPEN_POLLS_NOW must not bypass the closing deadline"

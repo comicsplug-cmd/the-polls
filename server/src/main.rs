@@ -122,6 +122,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/admin/refund", post(admin_refund))
         .route("/api/admin/refund-check", post(admin_refund_check))
         .route("/api/admin/force-close", post(admin_force_close))
+        .route("/api/admin/reopen-election", post(admin_reopen_election))
+        .route("/api/admin/settings", get(admin_settings_list).post(admin_setting_set))
+        .route("/api/admin/accounts", get(admin_accounts_list).post(admin_create_account))
+        .route("/api/admin/accounts/{id}/active", post(admin_set_account_active))
         .layer(RequestBodyLimitLayer::new(64 * 1024))
         .layer(cors)
         // Outermost, so a request rejected by the body limit or by CORS is still

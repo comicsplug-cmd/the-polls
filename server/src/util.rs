@@ -2,7 +2,6 @@ use crate::error::ApiError;
 use crate::prelude::*;
 
 pub(crate) fn hash_password_command() -> Result<(), Box<dyn std::error::Error>> {
-    use argon2::{Argon2, PasswordHasher, password_hash::SaltString};
     use std::io::Read;
 
     let mut password = String::new();
@@ -12,14 +11,23 @@ pub(crate) fn hash_password_command() -> Result<(), Box<dyn std::error::Error>> 
         eprintln!("Refusing to hash a password shorter than 16 characters.");
         std::process::exit(2);
     }
+    let hash = hash_password(password).map_err(|error| format!("Could not hash the password: {error}"))?;
+    println!("{hash}");
+    Ok(())
+}
+
+/// Argon2 PHC hash for a validated admin password. Shared by the
+/// `--hash-password` bootstrap command and console account creation so both
+/// paths produce hashes login can verify the same way.
+pub(crate) fn hash_password(password: &str) -> Result<String, String> {
+    use argon2::{Argon2, PasswordHasher, password_hash::SaltString};
     // ThreadRng is a CSPRNG; 16 random bytes are a valid Argon2 salt.
     let salt =
         SaltString::encode_b64(&random::<[u8; 16]>()).map_err(|error| format!("Salt: {error}"))?;
-    let hash = Argon2::default()
+    Argon2::default()
         .hash_password(password.as_bytes(), &salt)
-        .map_err(|error| format!("Could not hash the password: {error}"))?;
-    println!("{hash}");
-    Ok(())
+        .map(|hash| hash.to_string())
+        .map_err(|error| format!("Hash: {error}"))
 }
 pub(crate) fn transfer_gross_up(base_kobo: i64) -> i64 {
     // NG local rate is 1.5%; the Paystack flat NGN 100 charge is waived below NGN 2,500.

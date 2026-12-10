@@ -31,10 +31,11 @@ pub(crate) async fn init_vote(
         Metrics::inc(&state.metrics.rate_limited);
         return rate_limited("Too many checkout attempts. Wait a few minutes and try again.");
     }
-    if !state.config.payments_ready() {
+    let effective = state.effective_config().await;
+    if !effective.payments_ready() {
         return ApiError::response(
             StatusCode::SERVICE_UNAVAILABLE,
-            if state.config.demo_mode {
+            if effective.demo_mode {
                 "Test-mode checkout is not configured. Set a Paystack test secret, HMAC keys, and PAID_POLLING_ENABLED=1."
             } else {
                 "Paid polling is not enabled. This poll is still in preview."
@@ -77,7 +78,7 @@ pub(crate) async fn init_vote(
             );
         }
     };
-    if !public_election(&state, election.clone(), vec![]).is_open {
+    if !public_election(&effective, election.clone(), vec![]).is_open {
         return ApiError::response(StatusCode::CONFLICT, "This poll is not accepting ballots");
     }
     let candidate: Option<i64> =

@@ -40,7 +40,69 @@ pub(crate) struct Config {
     pub(crate) admin_controls_verified: bool,
 }
 
+/// Boolean switches the admin console may toggle at runtime. Each one starts
+/// from its environment default; a row in `admin_settings` overrides it.
+/// Secrets, keys and URLs are deliberately absent: those stay in the
+/// deployment environment (AWS Secrets Manager) and can never be set, shown
+/// or faked from the console, so a toggle alone cannot enable live payments.
+pub(crate) const TOGGLE_KEYS: [&str; 13] = [
+    "paid_polling_enabled",
+    "demo_mode",
+    "open_polls_now",
+    "fee_pass_through_confirmed",
+    "terms_approved",
+    "legal_review_approved",
+    "paystack_live_approved",
+    "roster_verification_approved",
+    "payment_refund_rehearsals_complete",
+    "production_domain_configured",
+    "backups_and_restore_verified",
+    "refund_reserve_ready",
+    "admin_controls_verified",
+];
+
 impl Config {
+    pub(crate) fn apply_toggle(&mut self, key: &str, value: bool) -> bool {
+        match key {
+            "paid_polling_enabled" => self.paid_polling_enabled = value,
+            "demo_mode" => self.demo_mode = value,
+            "open_polls_now" => self.open_polls_now = value,
+            "fee_pass_through_confirmed" => self.fee_pass_through_confirmed = value,
+            "terms_approved" => self.terms_approved = value,
+            "legal_review_approved" => self.legal_review_approved = value,
+            "paystack_live_approved" => self.paystack_live_approved = value,
+            "roster_verification_approved" => self.roster_verification_approved = value,
+            "payment_refund_rehearsals_complete" => {
+                self.payment_refund_rehearsals_complete = value
+            }
+            "production_domain_configured" => self.production_domain_configured = value,
+            "backups_and_restore_verified" => self.backups_and_restore_verified = value,
+            "refund_reserve_ready" => self.refund_reserve_ready = value,
+            "admin_controls_verified" => self.admin_controls_verified = value,
+            _ => return false,
+        }
+        true
+    }
+
+    pub(crate) fn toggle_value(&self, key: &str) -> Option<bool> {
+        Some(match key {
+            "paid_polling_enabled" => self.paid_polling_enabled,
+            "demo_mode" => self.demo_mode,
+            "open_polls_now" => self.open_polls_now,
+            "fee_pass_through_confirmed" => self.fee_pass_through_confirmed,
+            "terms_approved" => self.terms_approved,
+            "legal_review_approved" => self.legal_review_approved,
+            "paystack_live_approved" => self.paystack_live_approved,
+            "roster_verification_approved" => self.roster_verification_approved,
+            "payment_refund_rehearsals_complete" => self.payment_refund_rehearsals_complete,
+            "production_domain_configured" => self.production_domain_configured,
+            "backups_and_restore_verified" => self.backups_and_restore_verified,
+            "refund_reserve_ready" => self.refund_reserve_ready,
+            "admin_controls_verified" => self.admin_controls_verified,
+            _ => return None,
+        })
+    }
+
     pub(crate) fn from_env() -> Self {
         let card_fingerprint_hmac_key = nonempty_env("CARD_FINGERPRINT_HMAC_KEY");
         Self {

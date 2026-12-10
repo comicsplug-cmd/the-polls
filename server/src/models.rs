@@ -192,6 +192,32 @@ pub(crate) struct CloseRequest {
     pub(crate) election: String,
 }
 
+#[derive(Deserialize)]
+pub(crate) struct CreateAdminRequest {
+    pub(crate) username: String,
+    pub(crate) password: String,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct SetAdminActiveRequest {
+    pub(crate) active: bool,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct SettingRequest {
+    pub(crate) key: String,
+    pub(crate) enabled: bool,
+}
+
+#[derive(FromRow, Serialize)]
+pub(crate) struct AdminAccountRow {
+    pub(crate) id: i64,
+    pub(crate) username: String,
+    pub(crate) active: i64,
+    pub(crate) created_at: Option<String>,
+    pub(crate) last_login_at: Option<String>,
+}
+
 #[derive(FromRow, Serialize)]
 pub(crate) struct RefundQueueRow {
     pub(crate) receipt_id: String,

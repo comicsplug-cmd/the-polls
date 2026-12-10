@@ -57,8 +57,8 @@ pub(crate) async fn seed_elections(db: &SqlitePool) -> Result<(), Box<dyn std::e
 
 pub(crate) async fn seed_admin(db: &SqlitePool, config: &Config) -> Result<(), sqlx::Error> {
     if let Some(hash) = &config.admin_password_hash {
-        sqlx::query("INSERT INTO admins(username,password_hash) VALUES(?,?) ON CONFLICT(username) DO UPDATE SET password_hash=excluded.password_hash,active=1")
-            .bind(&config.admin_username).bind(hash).execute(db).await?;
+        sqlx::query("INSERT INTO admins(username,password_hash,created_at) VALUES(?,?,?) ON CONFLICT(username) DO UPDATE SET password_hash=excluded.password_hash,active=1")
+            .bind(&config.admin_username).bind(hash).bind(Utc::now().to_rfc3339()).execute(db).await?;
     }
     Ok(())
 }
