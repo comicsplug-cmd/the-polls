@@ -79,6 +79,7 @@ pub fn build_router(state: WebState) -> Router {
         )
         .route("/admin/lookup", post(routes::admin::lookup))
         .route("/admin/accounts", post(routes::admin::create_account))
+        .route("/admin/password", post(routes::admin::change_password))
         .route(
             "/admin/accounts/{id}/active",
             post(routes::admin::set_account_active),

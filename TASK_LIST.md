@@ -74,8 +74,9 @@ confirmations and busy states, store-fault handling.
 integration tests (shared with the web suite) cover login/logout, cookie flags,
 CSRF rejection, settings toggle + audit, roster/close/reopen, account creation,
 disabling an admin ends their session, self/last-admin protection, payment
-lookup + audit, refund error paths and a clear 500 page on store fault.
-Fixed the double-mapped notice bug so success notices render after redirects.
+lookup + audit, refund error paths, own-password change (signs out other
+sessions) and a clear 500 page on store fault. Fixed the double-mapped notice
+bug so success notices render after redirects.
 
 ## 6. Replace deploy, CI, docs for single Rust binary on AWS — completed
 
@@ -104,7 +105,7 @@ AGENTS updated; removed old `web/` and `server/` trees; final tests and pushes.
 - Removed legacy `web/`, `server/`, old deploy units/scripts, Python scripts,
   and obsolete GitHub workflows.
 - Final validation: `cargo fmt --all --check`, `cargo clippy --workspace
-  --all-targets -- -D warnings`, `cargo test --workspace` (101 tests pass),
+  --all-targets -- -D warnings`, `cargo test --workspace` (102 tests pass),
   `cargo build --release --locked -p polls-web` (8.9 MB binary).
 
 ## Milestone pushes to Codeberg

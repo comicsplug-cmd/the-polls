@@ -141,6 +141,55 @@ pub async fn find_admin_by_username(
     }))
 }
 
+pub async fn find_admin_password_hash(
+    pool: &SqlitePool,
+    admin_id: i64,
+) -> Result<Option<String>, StoreError> {
+    Ok(
+        sqlx::query_scalar("SELECT password_hash FROM admins WHERE id=? AND active=1")
+            .bind(admin_id)
+            .fetch_optional(pool)
+            .await?,
+    )
+}
+
+/// Replace an admin's password hash and sign out every other live session for
+/// that account, keeping the caller's current session (`keep_token_hash`).
+pub async fn change_admin_password(
+    pool: &SqlitePool,
+    admin_id: i64,
+    username: &str,
+    new_hash: &str,
+    keep_token_hash: &str,
+    now: i64,
+) -> Result<(), StoreError> {
+    let mut tx = pool.begin().await?;
+    let updated = sqlx::query("UPDATE admins SET password_hash=? WHERE id=? AND active=1")
+        .bind(new_hash)
+        .bind(admin_id)
+        .execute(&mut *tx)
+        .await?;
+    if updated.rows_affected() == 0 {
+        return Err(StoreError::NotFound("Admin account not found"));
+    }
+    sqlx::query("DELETE FROM admin_sessions WHERE admin_id=? AND token_hash<>?")
+        .bind(admin_id)
+        .bind(keep_token_hash)
+        .execute(&mut *tx)
+        .await?;
+    insert_audit_tx(
+        &mut tx,
+        admin_id,
+        "password_changed",
+        username,
+        &json!({}),
+        now,
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(())
+}
+
 pub async fn count_active_admins(pool: &SqlitePool) -> Result<i64, StoreError> {
     Ok(
         sqlx::query_scalar("SELECT COUNT(*) FROM admins WHERE active=1")

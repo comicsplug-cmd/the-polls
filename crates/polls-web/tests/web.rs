@@ -1357,3 +1357,106 @@ async fn public_store_fault_renders_a_clear_500_page() {
     let value: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(value["ok"], false);
 }
+
+#[tokio::test]
+async fn admin_can_change_own_password_and_other_sessions_are_signed_out() {
+    let env = setup().await;
+    let (cookie, csrf) = login(&env).await;
+    let auth = [("cookie", cookie.as_str())];
+
+    // A second live session for the same admin, created before the change.
+    let second_login = post_form(
+        &env,
+        "/admin/login",
+        &format!("username={ADMIN_USER}&password={ADMIN_PASSWORD}"),
+    )
+    .await;
+    let (status, headers, _) = read(second_login).await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    let other_cookie = extract_admin_cookie(&headers);
+
+    // Wrong current password, mismatched confirmation and short password all
+    // re-render the console with a clear error and change nothing.
+    let response = post_form_with(
+        &env,
+        "/admin/password",
+        &format!("_csrf={csrf}&current_password=wrong-password&new_password=my-new-strong-password&new_password_confirm=my-new-strong-password"),
+        &auth,
+    )
+    .await;
+    let (status, _, body) = read(response).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(body.contains("Current password is incorrect."));
+
+    let response = post_form_with(
+        &env,
+        "/admin/password",
+        &format!("_csrf={csrf}&current_password={ADMIN_PASSWORD}&new_password=my-new-strong-password&new_password_confirm=different-strong-password"),
+        &auth,
+    )
+    .await;
+    let (status, _, body) = read(response).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(body.contains("New passwords do not match."));
+
+    let response = post_form_with(
+        &env,
+        "/admin/password",
+        &format!("_csrf={csrf}&current_password={ADMIN_PASSWORD}&new_password=short&new_password_confirm=short"),
+        &auth,
+    )
+    .await;
+    let (status, _, body) = read(response).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(body.contains("at least 16 characters"));
+
+    let new_password = "my-new-strong-password";
+    let response = post_form_with(
+        &env,
+        "/admin/password",
+        &format!("_csrf={csrf}&current_password={ADMIN_PASSWORD}&new_password={new_password}&new_password_confirm={new_password}"),
+        &auth,
+    )
+    .await;
+    let (status, headers, _) = read(response).await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    assert_eq!(
+        header_value(&headers, "location"),
+        "/admin?notice=password_changed#accounts"
+    );
+
+    // The current session survives; the other session is signed out.
+    let (status, _, body) =
+        read(get_with(&env, "/admin?notice=password_changed", &auth).await).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("Password changed. Other sessions for your account were signed out."));
+    assert!(body.contains("Signed in as"));
+
+    let (_, _, body) = read(get_with(&env, "/admin", &[("cookie", &other_cookie)]).await).await;
+    assert!(body.contains("Your session expired or was ended. Sign in again."));
+
+    // Old password no longer works; the new one does.
+    let response = post_form(
+        &env,
+        "/admin/login",
+        &format!("username={ADMIN_USER}&password={ADMIN_PASSWORD}"),
+    )
+    .await;
+    assert_eq!(read(response).await.0, StatusCode::UNAUTHORIZED);
+    let response = post_form(
+        &env,
+        "/admin/login",
+        &format!("username={ADMIN_USER}&password={new_password}"),
+    )
+    .await;
+    assert_eq!(read(response).await.0, StatusCode::SEE_OTHER);
+
+    let actions: Vec<String> = sqlx::query_scalar("SELECT action FROM admin_audit ORDER BY id")
+        .fetch_all(&env.db)
+        .await
+        .unwrap();
+    assert!(actions.contains(&"password_changed".to_owned()));
+    let (_, _, body) = read(get_with(&env, "/admin", &auth).await).await;
+    assert!(body.contains("Change your password"));
+    assert!(body.contains("action=\"/admin/password\""));
+}

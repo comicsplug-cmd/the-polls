@@ -114,7 +114,7 @@ cargo test --workspace                   -> all tests pass
   polls-store integration tests          -> 13
   polls-service mock-Paystack tests      -> 8
   polls-web unit tests                   -> 24
-  polls-web router integration tests     -> 24
+  polls-web router integration tests     -> 25
 cargo build --release -p polls-web       -> single binary
 ```
 

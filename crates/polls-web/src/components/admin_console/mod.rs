@@ -347,6 +347,19 @@ fn accounts_section(data: &DashboardData<'_>) -> Html {
                     }
                 }
             }
+            form class="admin-create-account" method="post" action="/admin/password" data-busy-label="Changing…" {
+                (csrf_field(data.csrf))
+                h3 { "Change your password" }
+                p class="muted" { "Signed in as " strong { (data.username) } ". Enter the current password, then choose a new one of at least 16 characters. Other sessions for this account are signed out." }
+                label class="field-label" for="current-admin-password" { "Current password" }
+                input class="input" id="current-admin-password" name="current_password" type="password" autocomplete="current-password" required;
+                label class="field-label" for="new-admin-password" { "New password" }
+                input class="input" id="new-admin-password" name="new_password" type="password" autocomplete="new-password" aria-describedby="new-admin-password-change-hint" required;
+                p class="muted" id="new-admin-password-change-hint" { "At least 16 characters. It is hashed on the server and never shown again." }
+                label class="field-label" for="new-admin-password-confirm" { "Confirm new password" }
+                input class="input" id="new-admin-password-confirm" name="new_password_confirm" type="password" autocomplete="new-password" required;
+                button type="submit" class="button button-outline" { "Change password" }
+            }
             form class="admin-create-account" method="post" action="/admin/accounts" data-busy-label="Creating…" {
                 (csrf_field(data.csrf))
                 h3 { "Create an admin account" }

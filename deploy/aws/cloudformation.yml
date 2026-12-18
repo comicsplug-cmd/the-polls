@@ -53,6 +53,31 @@ Parameters:
     Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
     Description: Latest Amazon Linux 2023 x86_64 AMI resolved from SSM.
 
+  ExistingEipAllocationId:
+    Type: String
+    Default: ""
+    Description: >-
+      Optional allocation id (eipalloc-...) of an Elastic IP already in this
+      account to associate with the instance instead of allocating a new one.
+      Use this when migrating DNS that already points at an existing EIP.
+
+  ExistingPublicIp:
+    Type: String
+    Default: ""
+    Description: Public IP matching ExistingEipAllocationId, used for outputs.
+
+  SecondaryEipAllocationId:
+    Type: String
+    Default: ""
+    Description: >-
+      Optional second existing Elastic IP allocation id. When set, a secondary
+      ENI is attached and the EIP associated so a second DNS A record also
+      reaches this instance.
+
+Conditions:
+  CreateEip: !Equals [!Ref ExistingEipAllocationId, ""]
+  CreateSecondaryEni: !Not [!Equals [!Ref SecondaryEipAllocationId, ""]]
+
 Resources:
   Vpc:
     Type: AWS::EC2::VPC
@@ -311,13 +336,50 @@ Resources:
 
   ElasticIp:
     Type: AWS::EC2::EIP
+    Condition: CreateEip
     DependsOn: InternetGatewayAttachment
     Properties:
       Domain: vpc
-      InstanceId: !Ref Instance
       Tags:
         - Key: Name
           Value: !Sub "${ProjectName}-eip"
+
+  EipAssociation:
+    Type: AWS::EC2::EIPAssociation
+    Properties:
+      AllocationId: !If
+        - CreateEip
+        - !GetAtt ElasticIp.AllocationId
+        - !Ref ExistingEipAllocationId
+      InstanceId: !Ref Instance
+
+  SecondaryNetworkInterface:
+    Type: AWS::EC2::NetworkInterface
+    Condition: CreateSecondaryEni
+    Properties:
+      SubnetId: !Ref PublicSubnet
+      GroupSet:
+        - !Ref WebSecurityGroup
+      Description: !Sub "${ProjectName} secondary Elastic IP"
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-secondary-eni"
+
+  SecondaryNetworkInterfaceAttachment:
+    Type: AWS::EC2::NetworkInterfaceAttachment
+    Condition: CreateSecondaryEni
+    Properties:
+      InstanceId: !Ref Instance
+      NetworkInterfaceId: !Ref SecondaryNetworkInterface
+      DeviceIndex: "1"
+
+  SecondaryEipAssociation:
+    Type: AWS::EC2::EIPAssociation
+    Condition: CreateSecondaryEni
+    DependsOn: SecondaryNetworkInterfaceAttachment
+    Properties:
+      AllocationId: !Ref SecondaryEipAllocationId
+      NetworkInterfaceId: !Ref SecondaryNetworkInterface
 
 Outputs:
   InstanceId:
@@ -326,11 +388,19 @@ Outputs:
 
   PublicIp:
     Description: Elastic IP; point your domain's A record here.
-    Value: !Ref ElasticIp
+    Value: !If
+      - CreateEip
+      - !Ref ElasticIp
+      - !Ref ExistingPublicIp
 
   WebsiteUrl:
     Description: Site URL once DNS and Caddy are configured.
-    Value: !Sub "https://${ElasticIp}"
+    Value: !Sub
+      - "https://${Ip}"
+      - Ip: !If
+          - CreateEip
+          - !Ref ElasticIp
+          - !Ref ExistingPublicIp
 
   BackupBucketName:
     Description: S3 bucket that receives nightly database backups.

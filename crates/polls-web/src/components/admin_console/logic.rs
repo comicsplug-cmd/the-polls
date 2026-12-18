@@ -116,6 +116,7 @@ pub fn notice_message(code: &str) -> Option<&'static str> {
         "surplus_refunded" => "Surplus refund request sent to Paystack.",
         "account_created" => "Admin account created. They can sign in now.",
         "account_updated" => "Admin account updated.",
+        "password_changed" => "Password changed. Other sessions for your account were signed out.",
         _ => return None,
     })
 }

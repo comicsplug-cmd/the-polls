@@ -205,6 +205,54 @@ pub async fn overview(app: &App, session: &SessionRow) -> Result<OverviewView, S
     })
 }
 
+/// Change the signed-in admin's password. The current password must verify,
+/// the new one must be 16-256 characters and different, and every other live
+/// session for the account is signed out.
+pub async fn change_password(
+    app: &App,
+    session: &SessionRow,
+    current_token: &str,
+    current_password: &str,
+    new_password: &str,
+) -> Result<(), ServiceError> {
+    let key = session_key(app)?;
+    let current_hash = admin::find_admin_password_hash(&app.db, session.admin_id)
+        .await?
+        .ok_or_else(|| ServiceError::NotFound("Admin account not found".into()))?;
+    if !verify_password(current_password, &current_hash) {
+        return Err(ServiceError::Validation(
+            "Current password is incorrect.".into(),
+        ));
+    }
+    let new_chars = new_password.chars().count();
+    if new_chars < 16 {
+        return Err(ServiceError::Validation(
+            "New password must be at least 16 characters".into(),
+        ));
+    }
+    if new_chars > 256 {
+        return Err(ServiceError::Validation("New password is too long".into()));
+    }
+    if new_password == current_password {
+        return Err(ServiceError::Validation(
+            "New password must be different from the current password".into(),
+        ));
+    }
+    let hash = hash_password(new_password)
+        .map_err(|e| ServiceError::Internal(format!("could not hash password: {e}")))?;
+    let keep_token_hash = hmac256_hex(key, current_token);
+    admin::change_admin_password(
+        &app.db,
+        session.admin_id,
+        &session.username,
+        &hash,
+        &keep_token_hash,
+        now_unix(),
+    )
+    .await?;
+    Ok(())
+}
+
 pub async fn list_accounts(app: &App) -> Result<Vec<AdminAccountRow>, ServiceError> {
     Ok(admin::list_admins(&app.db).await?)
 }

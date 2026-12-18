@@ -73,6 +73,14 @@ pub struct CreateAccountForm {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct PasswordForm {
+    pub _csrf: String,
+    pub current_password: String,
+    pub new_password: String,
+    pub new_password_confirm: String,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct ActiveForm {
     pub _csrf: String,
     pub active: String,
@@ -523,6 +531,38 @@ pub async fn set_account_active(
     .await
     {
         Ok(()) => notice_redirect("account_updated", "accounts"),
+        Err(error) => fail_dashboard(&state, &token, &session, error).await,
+    }
+}
+
+pub async fn change_password(
+    State(state): State<WebState>,
+    headers: HeaderMap,
+    Form(form): Form<PasswordForm>,
+) -> Response {
+    let (token, session) = match require_admin(&state, &headers, &form._csrf).await {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
+    if form.new_password != form.new_password_confirm {
+        return fail_dashboard(
+            &state,
+            &token,
+            &session,
+            ServiceError::Validation("New passwords do not match.".into()),
+        )
+        .await;
+    }
+    match admin_service::change_password(
+        &state.app,
+        &session,
+        &token,
+        &form.current_password,
+        &form.new_password,
+    )
+    .await
+    {
+        Ok(()) => notice_redirect("password_changed", "accounts"),
         Err(error) => fail_dashboard(&state, &token, &session, error).await,
     }
 }
