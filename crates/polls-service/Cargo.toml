@@ -11,8 +11,17 @@ workspace = true
 [dependencies]
 polls-core = { path = "../polls-core" }
 polls-store = { path = "../polls-store" }
+chrono.workspace = true
+hex.workspace = true
+reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
+sqlx.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+tempfile.workspace = true

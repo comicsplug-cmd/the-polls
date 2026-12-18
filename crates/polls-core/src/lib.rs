@@ -13,7 +13,7 @@ pub mod ratelimit;
 pub mod tally;
 pub mod time;
 
-pub use config::{Config, TOGGLE_KEYS};
+pub use config::{Config, DEFAULT_TERMS_VERSION, TOGGLE_KEYS};
 pub use domain::{
     BallotStatus, Candidate, Channel, Election, PollState, PublicStatus, ReceiptPublic,
     RosterStatus, Tally, TallyRow, VoteInitRequest, normalize_public_ref, poll_state,

@@ -411,3 +411,52 @@ pub async fn health_counts(pool: &SqlitePool, now: i64) -> Result<(i64, i64), St
         .await?;
     Ok((stuck, attention))
 }
+
+/// Record a webhook event key. Returns true when this is the first time the
+/// event was seen (caller should process it), false for a duplicate.
+pub async fn record_webhook_event(pool: &SqlitePool, event_key: &str, event_type: &str, now: i64) -> Result<bool, StoreError> {
+    let inserted = sqlx::query("INSERT OR IGNORE INTO webhook_events(event_key,event_type,received_at) VALUES(?,?,?)")
+        .bind(event_key)
+        .bind(event_type)
+        .bind(now)
+        .execute(pool)
+        .await?;
+    Ok(inserted.rows_affected() == 1)
+}
+
+/// Deduplicate and apply a `bank.transfer.rejected` webhook atomically.
+pub async fn handle_transfer_rejected(
+    pool: &SqlitePool,
+    event_key: &str,
+    event_type: &str,
+    reference: &str,
+    now: i64,
+) -> Result<(), StoreError> {
+    let mut tx = pool.begin().await?;
+    let inserted = sqlx::query("INSERT OR IGNORE INTO webhook_events(event_key,event_type,received_at) VALUES(?,?,?)")
+        .bind(event_key)
+        .bind(event_type)
+        .bind(now)
+        .execute(&mut *tx)
+        .await?;
+    if inserted.rows_affected() == 1 {
+        sqlx::query(
+            "UPDATE ballots SET status='abandoned', verify_claim_id=NULL, verify_claim_at=NULL \
+             WHERE id=(SELECT ballot_id FROM payments WHERE reference=?) AND status IN ('pending','verifying')",
+        )
+        .bind(reference)
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
+/// Resolve a receipt id to its ballot id and current status.
+pub async fn get_ballot_by_receipt(pool: &SqlitePool, receipt_id: &str) -> Result<Option<(i64, BallotStatus)>, StoreError> {
+    let row: Option<(i64, String)> = sqlx::query_as("SELECT id, status FROM ballots WHERE receipt_id=?")
+        .bind(receipt_id)
+        .fetch_optional(pool)
+        .await?;
+    Ok(row.and_then(|(id, status)| Some((id, BallotStatus::parse(&status)?))))
+}

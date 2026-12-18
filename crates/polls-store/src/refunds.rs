@@ -318,3 +318,27 @@ pub async fn unsent_refunds(pool: &SqlitePool, older_than: i64, limit: i64) -> R
     .await?;
     Ok(ids)
 }
+
+/// Resolve which ballot a refund webhook refers to, and whether the refund is
+/// a full refund (ballot in refund states) or a surplus refund (ballot counted).
+pub async fn find_ballot_for_refund_webhook(
+    pool: &SqlitePool,
+    refund_reference: &str,
+    transaction_reference: &str,
+    provider_id: &str,
+) -> Result<Option<(i64, RefundKind)>, StoreError> {
+    let row: Option<(i64, String)> = sqlx::query_as(
+        "SELECT b.id, b.status FROM payments p JOIN ballots b ON b.id=p.ballot_id \
+         WHERE p.refund_reference=? OR p.reference=? OR p.provider_transaction_id=? LIMIT 1",
+    )
+    .bind(refund_reference)
+    .bind(transaction_reference)
+    .bind(provider_id)
+    .fetch_optional(pool)
+    .await?;
+    Ok(row.and_then(|(ballot_id, status)| {
+        let status = BallotStatus::parse(&status)?;
+        let kind = if status == BallotStatus::Counted { RefundKind::Surplus } else { RefundKind::Full };
+        Some((ballot_id, kind))
+    }))
+}
