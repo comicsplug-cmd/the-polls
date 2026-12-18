@@ -38,7 +38,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin polls \
-    && mkdir -p /data/backups \
+    && mkdir -p /data/backups /app \
     && chown -R polls:polls /data /app
 
 COPY --from=build /app/target/release/the-polls /usr/local/bin/the-polls
