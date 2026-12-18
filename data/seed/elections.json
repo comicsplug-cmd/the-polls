@@ -10,7 +10,7 @@
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
       "included": true,
-      "roster_status": "pending_final_legal_and_qa",
+      "roster_status": "pending_qa",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/b5af9099-864c-4d5e-924d-e1a2c771c529-final-list-presidential.pdf",
       "source_label": "INEC updated final presidential candidate list",
       "candidates": [
@@ -114,7 +114,7 @@
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
       "included": true,
-      "roster_status": "ready",
+      "roster_status": "pending_qa",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/6ee29a2b-0c92-480e-b469-a457351c499d-final-list-abia-governorship.pdf",
       "source_label": "INEC final list of candidates — Abia governorship",
       "candidates": [
@@ -198,7 +198,7 @@
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
       "included": true,
-      "roster_status": "ready",
+      "roster_status": "pending_qa",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/424e2528-6aa2-452f-a551-9c9a9c055a4d-final-list-adamawa-governorship.pdf",
       "source_label": "INEC final list of candidates — Adamawa governorship",
       "candidates": [
@@ -297,7 +297,7 @@
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
       "included": true,
-      "roster_status": "ready",
+      "roster_status": "pending_qa",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/4e31eae9-3721-421d-8ccc-f8c02f3eb62a-final-list-akwa-ibom-governorship.pdf",
       "source_label": "INEC final list of candidates — Akwa Ibom governorship",
       "candidates": [
@@ -411,7 +411,7 @@
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
       "included": true,
-      "roster_status": "ready",
+      "roster_status": "pending_qa",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/0232173a-20f9-473d-a56a-ae0492d8169d-final-list-bauchi-governorship.pdf",
       "source_label": "INEC final list of candidates — Bauchi governorship",
       "candidates": [
@@ -515,7 +515,7 @@
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
       "included": true,
-      "roster_status": "ready",
+      "roster_status": "pending_qa",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/49a4fc1e-6899-450c-bc1f-0388cd9bc963-final-list-benue-governorship.pdf",
       "source_label": "INEC final list of candidates — Benue governorship",
       "candidates": [
@@ -604,7 +604,7 @@
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
       "included": true,
-      "roster_status": "ready",
+      "roster_status": "pending_qa",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/41f71265-9e74-42cd-be55-5733d4e4342f-final-list-borno-governorship.pdf",
       "source_label": "INEC final list of candidates — Borno governorship",
       "candidates": [
@@ -683,7 +683,7 @@
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
       "included": true,
-      "roster_status": "ready",
+      "roster_status": "pending_qa",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/c9b7e238-7a10-40ba-9e27-633b4397d136-final-list-cross-river-governorship.pdf",
       "source_label": "INEC final list of candidates — Cross River governorship",
       "candidates": [
@@ -747,7 +747,7 @@
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
       "included": true,
-      "roster_status": "ready",
+      "roster_status": "pending_qa",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/97bcd644-ef9e-4751-afa8-28c4fafe8951-final-list-delta-governorship.pdf",
       "source_label": "INEC final list of candidates — Delta governorship",
       "candidates": [
@@ -851,7 +851,7 @@
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
       "included": true,
-      "roster_status": "ready",
+      "roster_status": "pending_qa",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/c4ef0dc0-ba7c-4441-9db9-369ba1f48224-final-list-ebonyi-governorship.pdf",
       "source_label": "INEC final list of candidates — Ebonyi governorship",
       "candidates": [
@@ -925,7 +925,7 @@
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
       "included": true,
-      "roster_status": "ready",
+      "roster_status": "pending_qa",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/4126cc16-d556-4e0e-9ff8-8947c19b5566-final-list-enugu-governorship.pdf",
       "source_label": "INEC final list of candidates — Enugu governorship",
       "candidates": [
@@ -1019,7 +1019,7 @@
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
       "included": true,
-      "roster_status": "ready",
+      "roster_status": "pending_qa",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/11f391de-0419-4bca-ae86-004614ad090b-final-list-gombe-governorship.pdf",
       "source_label": "INEC final list of candidates — Gombe governorship",
       "candidates": [
@@ -1128,7 +1128,7 @@
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
       "included": true,
-      "roster_status": "ready",
+      "roster_status": "pending_qa",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/b6dbe840-43b1-4bf3-bccb-4210306785fc-final-list-jigawa-governorship.pdf",
       "source_label": "INEC final list of candidates — Jigawa governorship",
       "candidates": [
@@ -1212,7 +1212,7 @@
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
       "included": true,
-      "roster_status": "ready",
+      "roster_status": "pending_qa",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/ef32cc91-2a28-4883-af97-a027de583755-final-list-kaduna-governorship.pdf",
       "source_label": "INEC final list of candidates — Kaduna governorship",
       "candidates": [
@@ -1316,7 +1316,7 @@
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
       "included": true,
-      "roster_status": "ready",
+      "roster_status": "pending_qa",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/cd543ff1-1260-4166-8d7f-23410db9ad34-final-list-kano-governorship.pdf",
       "source_label": "INEC final list of candidates — Kano governorship",
       "candidates": [
@@ -1425,7 +1425,7 @@
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
       "included": true,
-      "roster_status": "ready",
+      "roster_status": "pending_qa",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/cd3e7a87-3b65-4a2e-9ea9-f10bec69262a-final-list-katsina-governorship.pdf",
       "source_label": "INEC final list of candidates — Katsina governorship",
       "candidates": [
@@ -1499,7 +1499,7 @@
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
       "included": true,
-      "roster_status": "ready",
+      "roster_status": "pending_qa",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/b5f953a0-fb2b-4f94-b769-955a910326c3-final-list-kebbi-governorship.pdf",
       "source_label": "INEC final list of candidates — Kebbi governorship",
       "candidates": [
@@ -1588,7 +1588,7 @@
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
       "included": true,
-      "roster_status": "ready",
+      "roster_status": "pending_qa",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/942ff700-58d1-4164-9c56-ceaa14c71663-final-list-kwara-governorship.pdf",
       "source_label": "INEC final list of candidates — Kwara governorship",
       "candidates": [
@@ -1667,7 +1667,7 @@
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
       "included": true,
-      "roster_status": "ready",
+      "roster_status": "pending_qa",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/d93fe7ec-8438-4222-94a3-405d2aa2d0e6-final-list-lagos-governorship.pdf",
       "source_label": "INEC final list of candidates — Lagos governorship",
       "candidates": [
@@ -1766,7 +1766,7 @@
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
       "included": true,
-      "roster_status": "ready",
+      "roster_status": "pending_qa",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/f718eb8f-7ea3-4590-b527-6720335a0bf7-final-list-nasarawa-governorship.pdf",
       "source_label": "INEC final list of candidates — Nasarawa governorship",
       "candidates": [
@@ -1855,7 +1855,7 @@
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
       "included": true,
-      "roster_status": "ready",
+      "roster_status": "pending_qa",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/94ee0809-cb19-4ced-9842-8b2a664278d9-final-list-niger-governorship.pdf",
       "source_label": "INEC final list of candidates — Niger governorship",
       "candidates": [
@@ -1954,7 +1954,7 @@
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
       "included": true,
-      "roster_status": "ready",
+      "roster_status": "pending_qa",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/d104f3ab-b5b8-4565-ad1d-3445e698e37e-final-list-ogun-governorship.pdf",
       "source_label": "INEC final list of candidates — Ogun governorship",
       "candidates": [
@@ -2033,7 +2033,7 @@
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
       "included": true,
-      "roster_status": "ready",
+      "roster_status": "pending_qa",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/67453900-d8a3-4c9a-a123-595e678b8529-final-list-oyo-governorship.pdf",
       "source_label": "INEC final list of candidates — Oyo governorship",
       "candidates": [
@@ -2132,7 +2132,7 @@
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
       "included": true,
-      "roster_status": "ready",
+      "roster_status": "pending_qa",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/66c1890f-8fff-449e-bbb7-c479b9cd09bd-final-list-plateau-governorship.pdf",
       "source_label": "INEC final list of candidates — Plateau governorship",
       "candidates": [
@@ -2231,7 +2231,7 @@
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
       "included": true,
-      "roster_status": "ready",
+      "roster_status": "pending_qa",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/81d476df-5101-426b-af72-8e493dba1cb2-final-list-rivers-governorship.pdf",
       "source_label": "INEC final list of candidates — Rivers governorship",
       "candidates": [
@@ -2340,7 +2340,7 @@
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
       "included": true,
-      "roster_status": "ready",
+      "roster_status": "pending_qa",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/8414ae46-5809-422a-be27-8a4bf8b76e00-final-list-sokoto-governorship.pdf",
       "source_label": "INEC final list of candidates — Sokoto governorship",
       "candidates": [
@@ -2439,7 +2439,7 @@
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
       "included": true,
-      "roster_status": "ready",
+      "roster_status": "pending_qa",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/a9054bdd-3b75-4fbb-9526-16c991f3e48a-final-list-taraba-governorship.pdf",
       "source_label": "INEC final list of candidates — Taraba governorship",
       "candidates": [
@@ -2553,7 +2553,7 @@
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
       "included": true,
-      "roster_status": "ready",
+      "roster_status": "pending_qa",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/823ae984-9a7e-46a3-a95a-8cba4fd301db-final-list-yobe-governorship.pdf",
       "source_label": "INEC final list of candidates — Yobe governorship",
       "candidates": [
@@ -2632,7 +2632,7 @@
       "open_at": "2026-12-26T00:00:00+01:00",
       "close_at": "2027-01-04T23:59:59+01:00",
       "included": true,
-      "roster_status": "ready",
+      "roster_status": "pending_qa",
       "source_url": "https://www.inecnigeria.org/documents/uploads/2026/10/04ecd651-c70b-4a05-a50e-b8cce1f4b0cc-final-list-zamfara-governorship.pdf",
       "source_label": "INEC final list of candidates — Zamfara governorship",
       "candidates": [

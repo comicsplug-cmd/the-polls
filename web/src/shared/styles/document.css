@@ -1,0 +1,25 @@
+/* Long-form document pages: /method, /privacy, /terms. */
+
+.document-page { padding-top: 62px; padding-bottom: 80px; }
+.document-page { --doc-column: 820px; max-width: none; }
+.document-page > * { max-width: var(--doc-column); }
+.document-page h1 { margin-bottom: 19px; font-size: clamp(42px, 5vw, 59px); }
+.document-lead { max-width: 60ch; margin: 0; color: #31473a; font: 500 17px/1.7 var(--serif); }
+.document-meta { max-width: 62ch; margin: 26px 0 39px; padding: 11px 0; border-block: 1px solid var(--line); display: flex; gap: 28px; color: var(--muted); font: 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.document-page section { margin-top: 29px; }
+.document-page section h2 { margin: 0 0 7px; color: var(--ink); font: 900 23px/1.1 var(--sans); letter-spacing: -.01em; text-transform: uppercase; }
+/* 109 characters per line was the measured measure here; comfortable long-form
+   reading is 65-75. The structural column stays 820 for headings and rules. */
+.document-page section p, .document-page li { max-width: 62ch; color: #31473a; font-size: 15px; line-height: 1.75; }
+.document-page ul { padding-left: 18px; }
+.document-endnote { max-width: 62ch; margin-top: 39px; padding: 15px; border-left: 2px solid var(--gold-rule); background: #ebe6da; color: #5b5443; font-size: 12px; }
+
+@media (max-width: 640px) {
+  .document-page { padding-top: 42px; padding-bottom: 56px; }
+  .document-page h1 { font-size: 43px; }
+  .document-lead { font-size: 15px; }
+  .document-meta { margin-block: 21px 29px; display: block; line-height: 2; }
+  .document-meta span { display: block; }
+  .document-page section h2 { font-size: 21px; }
+  .document-page section p, .document-page li { font-size: 13px; }
+}

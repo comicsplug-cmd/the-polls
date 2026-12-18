@@ -1,0 +1,14 @@
+/* Receipt page shell shared by /find and /receipt/[id]. */
+
+.receipt-page { --doc-column: 640px; max-width: none; min-height: 560px; padding-top: 65px; padding-bottom: 72px; }
+.receipt-page > * { max-width: var(--doc-column); }
+.receipt-page h1 { font-size: clamp(38px, 5vw, 54px); }
+.receipt-copy { max-width: 490px; margin: 14px 0 25px; color: var(--muted); font-size: 14px; }
+.receipt-privacy { margin: 0 0 24px; color: var(--muted); font-size: 11px; }
+.receipt-actions { display: flex; align-items: center; gap: 22px; }
+
+@media (max-width: 640px) {
+  .receipt-page { min-height: 520px; padding-top: 47px; padding-bottom: 55px; }
+  .receipt-page h1 { font-size: 39px; }
+  .receipt-actions { flex-wrap: wrap; gap: 14px; }
+}

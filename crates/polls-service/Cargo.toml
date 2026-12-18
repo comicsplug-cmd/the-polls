@@ -1,0 +1,18 @@
+[package]
+name = "polls-service"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+polls-core = { path = "../polls-core" }
+polls-store = { path = "../polls-store" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true

@@ -1,0 +1,95 @@
+.admin-page { padding-top: 62px; padding-bottom: 80px; --doc-column: 960px; max-width: none; }
+.admin-page > * { max-width: var(--doc-column); }
+.admin-page h1 { margin-bottom: 19px; font-size: clamp(42px, 5vw, 59px); }
+.admin-intro { max-width: 650px; color: var(--muted); font-size: 14px; }
+.admin-login { max-width: 360px; margin-top: 28px; padding: 24px; border: 2px solid var(--ink); border-top: 8px solid var(--green-deep); background: var(--surface); }
+.admin-login input, .lookup-form input { width: 100%; min-height: 48px; padding: 10px 12px; border: 2px solid var(--ink); border-radius: 0; background: #ffffff; color: var(--ink); font-size: 16px; }
+.admin-login input { margin-bottom: 17px; }
+.admin-login .button { width: 100%; }
+.admin-login .muted { margin: 15px 0 0; font-size: 11px; }
+.admin-toolbar { margin: 24px 0; padding: 12px 14px; border-block: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
+.admin-toolbar > span { color: var(--muted); font-size: 12px; }
+.admin-overview { margin-bottom: 26px; padding: 18px 20px; border: 2px solid var(--ink); border-top: 8px solid var(--gold-rule); background: var(--surface); }
+.admin-overview .section-heading { align-items: start; gap: 18px; }
+.admin-overview .section-heading h2 { margin: 0; color: var(--ink); font: 900 25px/1.05 var(--sans); letter-spacing: -.01em; text-transform: uppercase; }
+.admin-overview > p { margin: 9px 0 15px; color: var(--muted); font-size: 12px; }
+.admin-overview code { font: 11px var(--mono); color: var(--green-deep); }
+.admin-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: end; }
+.admin-chip { padding: 5px 7px; border: 1px solid #cfc8b7; color: #6f5b3e; font: 11px var(--mono); letter-spacing: .06em; white-space: nowrap; }
+.admin-chip-good { border-color: var(--green); color: var(--green); }
+.admin-chip-test { border-color: var(--gold-rule); color: #8a5c25; }
+.admin-election-list { border-top: 1px solid var(--line); }
+.admin-election-list article { padding: 10px 4px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: minmax(0,1.6fr) repeat(3, .6fr) auto auto; gap: 12px; align-items: center; }
+.admin-election-list article > div { display: flex; flex-direction: column; }
+.admin-election-list article > div:first-child strong { color: var(--green-deep); font-size: 13px; }
+.admin-election-list article span { color: var(--muted); font-size: 11px; }
+.admin-election-list article strong { color: var(--green-deep); font: 12px var(--mono); }
+.admin-row-action { min-height: 38px; padding: 7px 11px; font-size: 11px; white-space: nowrap; }
+.admin-control-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 14px; align-items: start; }
+.admin-control-note { margin: 0 0 26px; max-width: 72ch; }
+.setting-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 14px; align-items: start; padding: 13px 2px; border-top: 1px solid var(--line); }
+.setting-row label { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--ink); font-size: 13px; font-weight: 800; cursor: pointer; }
+.setting-row p { margin: 5px 0 0; max-width: 48ch; color: var(--muted); font-size: 12px; line-height: 1.55; }
+.setting-row input[type="checkbox"] { width: 28px; height: 28px; margin: 2px 0 0; accent-color: var(--green-deep); cursor: pointer; flex: 0 0 auto; }
+.setting-source { padding: 2px 6px; border: 1.5px solid var(--line); color: var(--muted); font: 700 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.admin-accounts { margin-bottom: 26px; }
+.admin-account-list { margin-top: 18px; border-top: 2px solid var(--ink); }
+.admin-account-row { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) auto; gap: 12px; align-items: center; padding: 12px 4px; border-bottom: 1px solid var(--line); }
+.admin-account-row > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.admin-account-row span { color: var(--muted); font-size: 11px; }
+.admin-account-row strong { color: var(--ink); font-size: 13px; overflow-wrap: anywhere; }
+.admin-account-row .account-meta strong { font: 700 12px var(--mono); }
+.admin-create-account { margin-top: 26px; padding-top: 20px; border-top: 2px solid var(--ink); display: grid; max-width: 520px; }
+.admin-create-account h3 { margin: 0 0 10px; color: var(--ink); font: 900 18px/1.1 var(--sans); letter-spacing: -.01em; text-transform: uppercase; }
+.admin-create-account input { width: 100%; min-height: 48px; margin-bottom: 12px; padding: 10px 12px; border: 2px solid var(--ink); border-radius: 0; background: #ffffff; color: var(--ink); font-size: 16px; }
+.admin-create-account .muted { margin: -4px 0 14px; }
+.admin-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; }
+.admin-grid-single { grid-template-columns: 1fr; }
+.admin-card { padding: 21px; border: 2px solid var(--ink); border-top: 6px solid var(--green-deep); background: var(--surface); }
+.admin-card h2 { margin: 0; margin-bottom: 13px; color: var(--ink); font: 900 34px/1.05 var(--sans); letter-spacing: -.01em; text-transform: uppercase; font-size: 25px; }
+.admin-card > p:not(.eyebrow) { color: var(--muted); font-size: 12px; }
+.lookup-form { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
+.lookup-form .button { min-width: 92px; }
+.admin-result { margin: 14px 0 0; padding: 7px 12px; background: var(--surface-sunken); }
+.admin-result div { padding: 7px 0; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 15px; }
+.admin-result div:last-child { border-bottom: 0; }
+.admin-result dt { color: var(--muted); font-size: 12px; }
+.admin-result dd { margin: 0; color: var(--green-deep); font-size: 12px; text-align: right; }
+.admin-refunds, .admin-signals { margin-top: 35px; }
+.admin-signals .section-heading { margin-bottom: 12px; }
+.admin-signals .section-heading h2 { margin: 0; color: var(--ink); font: 900 28px/1.05 var(--sans); letter-spacing: -.01em; text-transform: uppercase; }
+.admin-signals > p { color: var(--muted); font-size: 12px; }
+.admin-signals ul { margin: 0; padding: 0; border-top: 1px solid var(--line); list-style: none; }
+.admin-signals li { padding: 12px 5px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 12px; color: var(--green-deep); font-size: 12px; }
+.admin-signals li span { color: var(--muted); }
+.admin-refunds .section-heading { margin-bottom: 15px; }
+.admin-refunds .section-heading h2 { font: 900 28px/1.05 var(--sans); letter-spacing: -.01em; text-transform: uppercase; }
+.refund-list { border-top: 1px solid var(--line); }
+.refund-row { min-height: 69px; padding: 10px 5px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: minmax(0,1.4fr) minmax(0,1fr) .7fr auto; gap: 14px; align-items: center; }
+.refund-row div { display: flex; flex-direction: column; }
+.refund-row div:first-child strong { color: var(--green-deep); font-size: 12px; }
+.refund-row span, .refund-row small { color: var(--muted); font-size: 11px; }
+.refund-row > strong { color: var(--green-deep); font: 11px var(--mono); }
+.refund-row .button { min-height: 36px; padding: 8px 10px; font-size: 11px; }
+.refund-actions { display: flex; justify-content: end; gap: 6px; }
+
+@media (max-width: 850px) {
+  .admin-control-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 640px) {
+  .admin-page { padding-top: 42px; padding-bottom: 56px; }
+  .admin-page h1 { font-size: 43px; }
+  .admin-grid { grid-template-columns: 1fr; }
+  .admin-toolbar { align-items: start; gap: 10px; }
+  .admin-toolbar .button { min-height: 37px; padding: 8px 10px; }
+  .admin-account-row { grid-template-columns: minmax(0,1fr) auto; }
+  .admin-account-row .account-meta { display: none; }
+  .admin-election-list article { grid-template-columns: 1fr 1fr; }
+  .admin-election-list article > div:first-child { grid-column: 1 / -1; }
+  .admin-election-list .admin-row-action { grid-column: 2; }
+  .refund-row { grid-template-columns: minmax(0,1fr) auto; gap: 8px; padding-block: 13px; }
+  .refund-row > strong { justify-self: end; }
+  .refund-row .button { grid-column: 2; }
+  .refund-actions { grid-column: 2; flex-wrap: wrap; }
+}

@@ -1,0 +1,18 @@
+[package]
+name = "polls-web"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "the-polls"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+polls-core = { path = "../polls-core" }
+polls-store = { path = "../polls-store" }
+polls-service = { path = "../polls-service" }

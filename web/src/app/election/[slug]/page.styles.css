@@ -1,0 +1,77 @@
+/* Election detail page: ballot stage, standings column, candidate record. */
+
+.election-layout { padding-top: 33px; padding-bottom: 70px; display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(340px, .92fr); gap: 32px; align-items: start; }
+.ballot-stage, .standings-column { min-width: 0; }
+/* Was `.vote-column`, a selector left behind by a rename, so the panel never
+   actually stuck while scrolling an 18-candidate ballot. */
+.standings-column { position: sticky; top: 20px; }
+
+.ballot-stage-heading { margin-bottom: 18px; }
+.ballot-stage-heading .eyebrow { margin-bottom: 7px; }
+.ballot-stage-heading h2 { margin: 0; color: var(--ink); font: 900 34px/1.05 var(--sans); letter-spacing: -.01em; text-transform: uppercase; }
+.ballot-stage-heading > p:last-child { max-width: 520px; margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+.ballot-steps { margin: 0 0 17px; padding: 12px 15px; border: 2px solid var(--ink); display: flex; justify-content: space-between; gap: 8px; list-style: none; background: var(--paper); }
+.ballot-steps li { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.ballot-steps li[aria-current="step"] { color: var(--green-deep); font-weight: 800; }
+.ballot-steps li span { width: 26px; height: 26px; border: 2px solid var(--muted); display: grid; place-items: center; color: inherit; font: 700 11px var(--mono); }
+.ballot-steps li[aria-current="step"] span { border-color: var(--green-deep); background: var(--green-deep); color: #ffffff; }
+
+.standings-column .button-dark { background: var(--stamp-bright); border-color: var(--stamp-bright); color: var(--ink); box-shadow: 4px 4px 0 rgba(240,184,75,.35); }
+.standings-note { margin-top: 16px; padding: 16px; border: 2px solid var(--ink); border-top: 6px solid var(--green-deep); background: var(--paper); }
+.standings-note .eyebrow { margin-bottom: 5px; font-size: 11px; }
+.standings-note p:not(.eyebrow) { margin: 0 0 8px; color: var(--muted); font-size: 12px; }
+.standings-note a { color: var(--green); font-size: 12px; text-decoration: none; }
+
+.small-print { padding: 20px 2px; }
+.small-print .eyebrow { margin-bottom: 8px; font-size: 11px; }
+.small-print p:not(.eyebrow) { margin: 0 0 9px; color: var(--muted); font-size: 12px; }
+.small-print a { color: var(--green); text-decoration: none; font-size: 12px; }
+
+/* Candidate source record */
+.candidate-record { grid-column: 1 / -1; padding-top: 20px; }
+.candidate-record .section-heading { align-items: end; }
+.candidate-record .section-heading h2 { font-size: 28px; }
+.record-count { padding-bottom: 6px; }
+.source-note { max-width: 610px; margin: 16px 0 22px; color: var(--muted); font-size: 12px; }
+.candidate-record-list { margin: 0; padding: 0; list-style: none; border: 2px solid var(--ink); border-top: 6px solid var(--green-deep); background: var(--paper); }
+.candidate-record-list li { min-height: 63px; padding: 12px 14px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 34px 60px minmax(0,1fr) 16px; gap: 10px; align-items: center; }
+.candidate-number { color: var(--gold-text); font-weight: 700; }
+.candidate-record-name { color: var(--ink); font-size: 13px; font-weight: 700; }
+.candidate-record-name small { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; font-weight: 400; }
+.candidate-arrow { color: var(--muted); font-size: 12px; }
+
+/* Candidate introductions — one short record card per ticket, in ballot
+   order. The text is a sourced stub today; a real introduction in the data
+   replaces it without changing the layout. */
+.candidate-intro-grid { margin: 22px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
+.candidate-intro-card { height: 100%; padding: 20px; border: 2px solid var(--ink); border-top: 6px solid var(--green-deep); background: var(--paper); display: grid; gap: 8px; align-content: start; scroll-margin-top: 120px; }
+.candidate-intro-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.candidate-intro-card h3 { margin: 4px 0 0; color: var(--ink); font: 900 20px/1.15 var(--sans); letter-spacing: -.01em; text-transform: uppercase; }
+.candidate-intro-mate { margin: 0; color: var(--muted); font: 700 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.candidate-intro-text { margin: 6px 0 0; color: #31473a; font-size: 14px; line-height: 1.65; }
+.pending-roster { padding: 18px 4px; border-block: 1px solid var(--line); color: var(--muted); font: 11px var(--mono); letter-spacing: .08em; }
+
+@media (max-width: 850px) {
+  .election-layout { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .standings-column { position: static; grid-row: 2; }
+  .ballot-stage { grid-row: 1; }
+  .candidate-record { grid-row: 3; }
+}
+
+@media (max-width: 640px) {
+  .election-layout { padding-top: 20px; gap: 15px; }
+  .ballot-stage-heading h2 { font-size: 30px; }
+  .ballot-steps { padding: 10px 8px; gap: 4px; }
+  .ballot-steps li { gap: 5px; font-size: 11px; }
+  .ballot-steps li span { width: 21px; height: 21px; }
+  .small-print { padding: 12px 2px 0; }
+  .candidate-intro-grid { grid-template-columns: 1fr; }
+  .candidate-record { padding-top: 16px; }
+  .candidate-record .section-heading { display: flex; }
+  .candidate-record .section-heading h2 { font-size: 24px; }
+  .candidate-record-list li { grid-template-columns: 24px 52px minmax(0,1fr) 12px; gap: 7px; }
+}
+
+@media (max-width: 370px) {
+  .ballot-steps li { flex-direction: column; gap: 3px; text-align: center; }
+}

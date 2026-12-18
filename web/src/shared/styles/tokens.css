@@ -1,0 +1,35 @@
+/* The Polls — design tokens.
+   Posted result sheet: the page is laid out like the record sheet pinned up
+   at a polling unit — a pale institutional wall (--wall), white record slips
+   (--paper/--surface), a deep-green masthead and count board, and amber used
+   only where a mark is made: the leader, the open stamp, the seal. */
+
+:root {
+  --wall: #dbe0cf;
+  --wall-deep: #c8d0b8;
+  --paper: #fcfcf6;
+  --paper-deep: #eef0e4;
+  --ink: #13261d;
+  --muted: #43564a;
+  --green: #0d5138;
+  --green-deep: #07301f;
+  --board: #06231a;
+  --board-line: #2c5442;
+  --board-muted: #b7cabb;
+  --line: #a9b59b;
+  /* Stamp amber: text-safe on the sheet, and bright raw amber (--stamp-bright)
+     reserved for large marks and text on the deep-green bands. */
+  --gold: #8a5a12;
+  --gold-text: #7a4d0d;
+  --gold-rule: #c8871a;
+  --stamp: #9a5b00;
+  --stamp-bright: #f0b84b;
+  --surface: #ffffff;
+  --surface-sunken: #eef0e4;
+  --red: #a03428;
+  /* --font-serif / --font-sans are injected by next/font in app/layout.tsx.
+     The system stacks after them are the fallback while the webfont swaps in. */
+  --serif: var(--font-serif), "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --sans: var(--font-sans), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
