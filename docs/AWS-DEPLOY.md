@@ -80,9 +80,9 @@ You need `InstanceId`, `PublicIp` and `BackupBucketName`.
 
 ## 2. Point DNS at the Elastic IP
 
-Create an `A` record for your hostname (for example `polls.example.com`) with
-the `PublicIp` value. Caddy cannot obtain a certificate until the name resolves
-to this host.
+Create `A` records for the apex hostname (for example `polls.example.com`) and
+its `www` alias, both with the `PublicIp` value. Caddy cannot obtain a
+certificate until the names resolve to this host.
 
 ## 3. Prepare the host
 

@@ -1,4 +1,4 @@
-{$POLL_DOMAIN} {
+{$POLL_DOMAIN}, www.{$POLL_DOMAIN} {
 	encode zstd gzip
 
 	# Every path goes to the single Rust binary; it serves pages, JSON API,
