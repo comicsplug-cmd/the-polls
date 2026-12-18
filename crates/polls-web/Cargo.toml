@@ -9,10 +9,29 @@ license.workspace = true
 name = "the-polls"
 path = "src/main.rs"
 
+[lib]
+name = "polls_web"
+path = "src/lib.rs"
+
 [lints]
 workspace = true
 
 [dependencies]
+axum.workspace = true
+chrono.workspace = true
+maud.workspace = true
 polls-core = { path = "../polls-core" }
-polls-store = { path = "../polls-store" }
 polls-service = { path = "../polls-service" }
+polls-store = { path = "../polls-store" }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+http-body-util.workspace = true
+tempfile.workspace = true
+tower.workspace = true

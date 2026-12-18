@@ -1,0 +1,10 @@
+.state-finder { margin-top: var(--space-5); padding: var(--space-5); border: 3px solid var(--ink); border-top: 8px solid var(--green-deep); background: var(--paper); box-shadow: var(--shadow); }
+.state-finder-hint { margin: 6px 0 14px; max-width: 58ch; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.state-finder-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: stretch; }
+.state-finder-row .button { min-height: 48px; white-space: nowrap; }
+.state-finder-status { margin: 12px 0 0; color: var(--gold); font: 700 12px var(--mono); letter-spacing: .04em; }
+.state-finder-actions { margin-top: var(--space-4); display: flex; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 640px) {
+  .state-finder { padding: 18px 16px; }
+  .state-finder-row { grid-template-columns: 1fr; }
+}

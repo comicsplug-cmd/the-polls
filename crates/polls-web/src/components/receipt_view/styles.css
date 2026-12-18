@@ -1,0 +1,29 @@
+.receipt-page { width: min(680px, calc(100% - 64px)); margin-inline: auto; padding-top: var(--space-8); padding-bottom: var(--space-8); min-height: 560px; }
+.receipt-page h1, .receipt h1 { margin: 0 0 12px; color: var(--ink); font: 900 clamp(36px, 5vw, 52px)/1 var(--sans); letter-spacing: -.015em; text-transform: uppercase; }
+.receipt-copy { max-width: 54ch; margin: 12px 0 22px; color: var(--muted); font-size: 15px; }
+.receipt-icon { width: 56px; height: 56px; margin: 8px 0 20px; border: 2px solid var(--gold); border-radius: 50%; display: grid; place-items: center; color: var(--gold); font: 700 24px var(--serif); }
+.receipt-icon.is-good { border-color: var(--green); color: var(--green); }
+.receipt-icon.is-alert { border-color: var(--red); color: var(--red); }
+.receipt-details { margin: 0 0 18px; padding: 11px 15px; border: 1px solid var(--line); }
+.receipt-details div { padding: 8px 0; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 16px; }
+.receipt-details div:last-child { border-bottom: 0; }
+.receipt-details dt { color: var(--muted); font-size: 13px; }
+.receipt-details dd { margin: 0; color: var(--green-deep); font-size: 13px; text-align: right; overflow-wrap: anywhere; }
+.receipt-id { font-family: var(--mono); }
+.receipt-note { margin: 10px 0; padding: 10px 12px; border-left: 4px solid var(--gold-rule); background: #f3ecdc; color: #5b4c30; font-size: 13px; }
+.receipt-privacy { margin: 0 0 22px; color: var(--muted); font-size: 13px; }
+.receipt-actions { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.transfer-card { margin: 0 0 20px; padding: 20px; border: 3px solid var(--ink); border-top: 8px solid var(--green-deep); background: var(--paper); }
+.transfer-card .eyebrow { margin-bottom: 8px; }
+.transfer-card h2 { font: 900 24px/1.1 var(--sans); letter-spacing: -.01em; text-transform: uppercase; }
+.transfer-card p:not(.eyebrow) { color: #31473a; font-size: 13px; }
+.transfer-details { margin: 16px 0; padding: 10px 12px; background: var(--surface-sunken); }
+.transfer-details div { padding: 8px 0; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 15px; }
+.transfer-details div:last-child { border-bottom: 0; }
+.transfer-details dt { color: var(--muted); font-size: 13px; }
+.transfer-details dd { margin: 0; color: var(--green-deep); font-size: 13px; text-align: right; }
+.transfer-details .account-number { font: 700 17px var(--mono); letter-spacing: .08em; }
+@media (max-width: 640px) {
+  .receipt-page { width: min(100% - 36px, 520px); padding-top: var(--space-7); padding-bottom: var(--space-7); }
+  .receipt-details { padding-inline: 10px; }
+}

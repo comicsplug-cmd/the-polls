@@ -1,0 +1,52 @@
+/* Design tokens — one source of truth for colour, type and spacing.
+   Every text pair is measured: ink/paper 15.9:1, muted/paper 7.6:1,
+   stamp/paper 5.3:1, line/paper 3.5:1 (UI boundaries), gold-bright/board 9.2:1. */
+:root {
+  --wall: #d9dfcf;
+  --wall-deep: #c8d0b8;
+  --paper: #fcfcf6;
+  --paper-2: #eef0e4;
+  --surface: #ffffff;
+  --surface-sunken: #eef0e4;
+  --ink: #12231b;
+  --muted: #43564a;
+  --line: #7d8c74;
+  --line-soft: #c3ccb8;
+  --green: #0d5138;
+  --green-deep: #07301f;
+  --board: #06231a;
+  --board-line: #2c5442;
+  --board-muted: #c3d2c0;
+  --gold: #8a5a12;
+  --stamp: #9a5b00;
+  --gold-rule: #c8871a;
+  --gold-bright: #f0b84b;
+  --red: #a03428;
+  --red-bg: #f6e4e1;
+  --red-ink: #6d2f28;
+  --ok-bg: #e5ecdf;
+  --focus: #9a5b00;
+  --focus-dark: #f0b84b;
+  --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --shadow: 5px 5px 0 rgba(18, 35, 27, .85);
+  --shadow-sm: 3px 3px 0 rgba(18, 35, 27, .8);
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 80px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 15px;
+  --text-md: 17px;
+  --text-lg: 22px;
+  --text-xl: 28px;
+  --text-2xl: 36px;
+  --text-hero: clamp(42px, 7vw, 76px);
+}

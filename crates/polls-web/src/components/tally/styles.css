@@ -1,0 +1,74 @@
+.tally { padding-bottom: var(--space-5); border-bottom: 2px solid var(--ink); }
+.tally-heading { align-items: end; margin-bottom: var(--space-5); border-top: 0; padding-top: 0; }
+.tally-heading h2 { font-size: 24px; }
+.count-total { display: flex; flex-direction: column; align-items: end; margin: 0; }
+.count-total strong { color: var(--ink); font: 900 30px/1 var(--sans); font-variant-numeric: tabular-nums; }
+.count-total span { color: var(--gold); font: 700 12px var(--mono); text-transform: uppercase; letter-spacing: .08em; }
+.tally-list { margin: 0; padding: 0; list-style: none; }
+.tally-row { margin-bottom: var(--space-4); }
+.tally-label { min-height: 24px; margin-bottom: 6px; display: grid; grid-template-columns: 56px minmax(0, 1fr) auto auto; gap: 8px; align-items: start; }
+.candidate-tally-name { color: var(--ink); font-size: 14px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.tally-label > strong { color: var(--ink); font: 700 14px var(--mono); font-variant-numeric: tabular-nums; }
+.tally-share { color: var(--muted); font: 700 12px var(--mono); }
+.leader-mark { margin-left: 6px; padding: 2px 6px; border: 1.5px solid var(--gold); color: var(--gold); font: 700 12px var(--mono); letter-spacing: .04em; white-space: nowrap; }
+.tally-bar { display: block; width: calc(100% - 64px); height: 7px; margin-left: 64px; background: #dde3d2; }
+.tally-bar-fill { fill: var(--green); }
+.tally-row-leader .tally-bar-fill { fill: var(--stamp); }
+.tally-caption { margin: var(--space-4) 0 0; color: var(--muted); font: 12px var(--mono); line-height: 1.5; }
+.tally-more { margin: 10px 0 0; color: var(--muted); font: 12px var(--mono); }
+.tally-empty { display: grid; gap: var(--space-3); }
+.tally-empty-line { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.roster-preview { margin: 0; padding: 0; list-style: none; }
+.roster-preview li { min-height: 36px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 10px; align-items: center; }
+.roster-preview li:last-child { border-bottom: 0; }
+.share-result { margin-top: var(--space-4); }
+.share-result .button { width: 100%; }
+.share-note { margin: 7px 0 0; color: var(--muted); font: 12px var(--mono); line-height: 1.5; }
+
+/* Compact card variant */
+.tally-compact { border-bottom: 0; padding-bottom: var(--space-4); }
+.tally-compact .tally-heading { display: flex; margin-bottom: var(--space-3); }
+.tally-compact .tally-heading h2 { font-size: 20px; }
+.tally-compact .tally-row { margin-bottom: 12px; }
+.tally-compact .tally-label { grid-template-columns: 52px minmax(0, 1fr) auto; }
+.tally-compact .tally-bar { width: calc(100% - 62px); margin-left: 62px; }
+.tally-compact .tally-caption { margin-top: 10px; }
+
+/* Dark count board (election page standings) */
+.tally-board { padding: 22px; border: 3px solid var(--ink); border-top: 8px solid var(--gold-rule); background: var(--board); color: #eef3e8; box-shadow: var(--shadow); container-type: inline-size; }
+.tally-board .tally { border-bottom: 0; padding-bottom: 0; }
+.tally-board .tally-heading { border-top: 0; }
+.tally-board .tally-heading h2 { color: #fff; font-size: 25px; }
+.tally-board .eyebrow { color: var(--gold-bright); }
+.tally-board .count-total strong { color: #fff; }
+.tally-board .count-total span { color: var(--gold-bright); }
+.tally-board .candidate-tally-name { color: #eef3e8; }
+.tally-board .tally-label > strong { color: #fff; }
+.tally-board .party-tag { border-color: var(--board-line); background: transparent; color: #e6eee6; }
+.tally-board .tally-bar { background: #1d3a2d; }
+.tally-board .tally-bar-fill { fill: #7fb069; }
+.tally-board .tally-row-leader .tally-bar-fill { fill: var(--gold-bright); }
+.tally-board .leader-mark { border-color: var(--gold-bright); color: var(--gold-bright); }
+.tally-board .tally-caption, .tally-board .tally-more, .tally-board .share-note, .tally-board .tally-empty-line, .tally-board .empty-note { color: var(--board-muted); }
+.tally-board .roster-preview li { border-bottom-color: var(--board-line); }
+.tally-board .tally-share { color: var(--board-muted); }
+.tally-board .tally-label { grid-template-columns: 52px minmax(0, 1fr) auto auto; }
+.tally-board .tally-bar { width: calc(100% - 60px); margin-left: 60px; }
+.tally-board .button-outline { background: transparent; color: #fff; border-color: var(--board-muted); }
+.tally-board .button-outline:hover { background: rgba(255, 255, 255, .08); }
+.tally-board .empty-note { border-left-color: var(--gold-bright); }
+
+@container (max-width: 360px) {
+  .tally-board .tally-share { display: none; }
+  .tally-board .tally-label { grid-template-columns: 48px minmax(0, 1fr) auto; }
+}
+
+@media (max-width: 640px) {
+  .tally-heading h2 { font-size: 24px; }
+  .count-total strong { font-size: 22px; }
+  .tally-label { grid-template-columns: 50px minmax(0, 1fr) auto auto; gap: 6px; }
+  .tally-bar { width: calc(100% - 56px); margin-left: 56px; }
+  .tally-board { padding: 16px; }
+  .tally-board .tally-label { grid-template-columns: 46px minmax(0, 1fr) auto auto; gap: 5px; }
+  .tally-board .tally-bar { width: calc(100% - 51px); margin-left: 51px; }
+}

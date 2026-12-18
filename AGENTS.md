@@ -1,64 +1,58 @@
 # The Polls — repository guide
 
-Paid mock-poll app: Next.js web app (`web/`) + Axum/SQLite API (`server/`).
+Paid mock-poll app, rewritten as a **single safe Rust binary** on AWS.
+`server/` and `web/` are the old TypeScript/Axum implementation and are pending
+removal; the new implementation lives in the Cargo workspace below.
 
 ## Layout
 
 ```
 the-polls/
-├── AGENTS.md                 # this file — repo-wide rules
-├── data/seed/                # election roster seed (embedded by the API)
-├── deploy/                   # Caddy, systemd, AWS CloudFormation, backup
-├── docs/                     # operations, launch checklist, security review
-├── scripts/                  # operator helpers
-├── server/                   # Rust API — one module per concern
-└── web/                      # Next.js app
-    ├── AGENTS.md             # web-specific rules + Next.js version notes
-    └── src/
-        ├── app/              # thin route files only (App Router)
-        ├── shared/           # code used by 2+ components/pages
-        │   ├── api.ts        # server-side API fetchers + fallback
-        │   ├── preview-data.ts
-        │   ├── format.ts
-        │   ├── site.ts
-        │   ├── data/         # bundled seed mirror (CI checks parity)
-        │   └── styles/       # tokens + shared primitives
-        └── components/       # one folder = one self-contained component
+├── AGENTS.md            # this file — repo-wide rules
+├── TASK_LIST.md         # rewrite task list and milestone status
+├── data/seed/           # election roster seed (embedded by polls-store)
+├── crates/
+│   ├── polls-core/      # pure domain, config, crypto, money, rate limiter
+│   ├── polls-store/     # SQLite schema, migrations, repositories, backup
+│   ├── polls-service/   # Paystack, vote, settlement, refunds, workers, admin
+│   └── polls-web/       # Axum binary, Maud components, assets, routes
+├── deploy/              # legacy deploy files (to be replaced)
+└── docs/                # legacy docs (to be replaced)
 ```
 
-## Component rule
+## Rules
 
-**One component = one self-contained world.** A component folder owns its markup,
-logic, styles, types, tests and public entry point:
-
-```
-web/src/components/<name>/
-├── <Name>.tsx              # rendering only; no business rules inline
-├── <name>.logic.ts         # pure functions, constants, state helpers
-├── <name>.styles.css       # every CSS rule this component needs
-├── <name>.types.ts         # props and data shapes
-├── <name>.test.ts          # tests for <name>.logic.ts
-├── index.ts                # public entry point — the only import path
-└── AGENTS.md               # optional folder-specific rules
-```
-
-Rules:
-- Import another component only through its `index.ts` (`@/components/<name>`).
-- Put code in `shared/` only when two or more components/pages use it. If only
-  one component uses it, it belongs in that component's `.logic.ts`.
-- Components import their own `*.styles.css`; shared primitives live in
-  `shared/styles/` and are loaded once in `app/layout.tsx`.
-- Route files in `app/` stay thin: fetch data, choose a component, render.
-  Page-only styles live next to the route as `page.styles.css`.
-- Keep the existing class names in CSS — the split moved rules, not names.
+- Every crate root declares `#![forbid(unsafe_code)]`; the workspace lints
+  forbid unsafe code. No `unsafe` blocks, no raw FFI.
+- Money is integer kobo; all persisted timestamps are Unix seconds (i64 UTC).
+- `polls-core` performs no I/O. Business rules live in `polls-service`, storage
+  in `polls-store`, HTTP/pages in `polls-web`.
+- One route file per concern in `crates/polls-web/src/routes/`.
+- One component per folder in `crates/polls-web/src/components/`:
+  `mod.rs` (Maud view), `logic.rs` (pure helpers + tests), `types.rs`,
+  `styles.css`, optional `index.ts`-style entry not applicable in Rust.
+- Shared CSS lives in `crates/polls-web/src/shared/styles/` and is concatenated
+  with every component `styles.css` by `build.rs` into one embedded stylesheet.
+- CSP is strict: no inline scripts or styles. All JS is the embedded
+  `assets/app.js`; it is progressive enhancement only.
+- Payments are never trusted from the browser callback or webhook body; only
+  Paystack Verify is authoritative. Webhook HMAC uses the raw body.
 
 ## Validation
 
 ```sh
-cd web && npm test && npm run lint && npm run build
-cd server && cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && cargo test --all-targets
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cargo build -p polls-web
 ```
 
-CI also checks that `data/seed/elections.json` equals
-`web/src/shared/data/elections.json` and that `TERMS_VERSION` in
-`server/src/models.rs` equals `PREVIEW_TERMS_VERSION` in `web/src/shared/api.ts`.
+Run locally:
+
+```sh
+set -a; . .env; set +a
+cargo run -p polls-web
+```
+
+Generate an admin password hash: `the-polls --hash-password` (stdin).
+Back up the database: `the-polls --backup /data/backups/polls-<date>.sqlite`.

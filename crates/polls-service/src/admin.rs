@@ -85,7 +85,10 @@ pub async fn login(app: &App, username: &str, password: &str) -> Result<LoginRes
 
     let now = now_unix();
     let token = random_hex::<32>();
-    let csrf_token = random_hex::<32>();
+    // The CSRF token is derived from the session token with the server key, so
+    // the server can re-render it into forms on every page load without
+    // storing the raw value. It changes only when the session changes.
+    let csrf_token = hmac256_hex(key, &format!("csrf:{token}"));
     let token_hash = hmac256_hex(key, &token);
     let csrf_hash = hmac256_hex(key, &csrf_token);
     let expires_at = now + SESSION_HOURS * 3_600;
@@ -279,4 +282,11 @@ pub async fn ballot_for_receipt(app: &App, receipt_id: &str) -> Result<(i64, pol
     ballots::get_ballot_by_receipt(&app.db, receipt_id)
         .await?
         .ok_or_else(|| ServiceError::NotFound("Receipt not found".into()))
+}
+
+/// Recompute the CSRF token for a live session token so server-rendered forms
+/// can embed it without storing the raw value.
+pub fn csrf_token_for(app: &App, token: &str) -> Result<String, ServiceError> {
+    let key = session_key(app)?;
+    Ok(hmac256_hex(key, &format!("csrf:{token}")))
 }
