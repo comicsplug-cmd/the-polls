@@ -19,7 +19,11 @@ pub struct TallyView<'a> {
 pub fn render(view: &TallyView<'_>) -> Html {
     let sorted = sort_tally(&view.tally.results);
     let leaders = leaders_of(&sorted);
-    let shown: Vec<_> = if view.compact { sorted.iter().take(4).cloned().collect() } else { sorted.clone() };
+    let shown: Vec<_> = if view.compact {
+        sorted.iter().take(4).cloned().collect()
+    } else {
+        sorted.clone()
+    };
     let hidden_count = sorted.len().saturating_sub(shown.len());
     let is_empty = view.tally.total_counted <= 0;
     let heading = logic::heading(is_empty, view.compact);
@@ -75,7 +79,7 @@ pub fn render(view: &TallyView<'_>) -> Html {
                         }
                         @let bar_label = format!("{}, {} counted ballots, {} percent{}", row.name, row.total, share, if is_leader { ", currently leading" } else { "" });
                         svg class="tally-bar" viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label=(bar_label) {
-                            rect class="tally-bar-fill" x="0" y="0" width=(share) height="6";
+                            rect class="tally-bar-fill" x="0" y="0" width=(share) height="6" {}
                         }
                     }
                 }
@@ -98,15 +102,20 @@ pub fn render(view: &TallyView<'_>) -> Html {
         p class="tally-caption" aria-live="polite" { (caption) }
     };
 
-    let class = if view.compact { "tally tally-compact" } else { "tally" };
+    let class = if view.compact {
+        "tally tally-compact"
+    } else {
+        "tally"
+    };
+    let region_label = format!("{} standings", view.tally.election);
     match &view.live_refresh {
         Some(url) => html! {
-            section class=(class) aria-labelledby=(view.heading_id) data-tally-poll data-url=(url) data-interval="30000" {
+            section class=(class) aria-label=(region_label) data-tally-poll data-url=(url) data-interval="30000" {
                 (body)
             }
         },
         None => html! {
-            section class=(class) aria-labelledby=(view.heading_id) {
+            section class=(class) aria-label=(region_label) {
                 (body)
             }
         },

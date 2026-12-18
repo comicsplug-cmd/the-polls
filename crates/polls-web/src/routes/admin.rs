@@ -79,52 +79,80 @@ pub struct ActiveForm {
 }
 
 fn admin_meta() -> PageMeta<'static> {
-    PageMeta::new("Admin operations", "Restricted operations console for The Polls.", "/admin").noindex()
+    PageMeta::new(
+        "Admin operations",
+        "Restricted operations console for The Polls.",
+        "/admin",
+    )
+    .noindex()
 }
 
 fn parse_bool(value: &str) -> bool {
     matches!(value.trim(), "true" | "1" | "on" | "yes")
 }
 
-fn login_response(state: &WebState, status: StatusCode, error: Option<&str>, notice: Option<&str>) -> Response {
+fn login_response(
+    state: &WebState,
+    status: StatusCode,
+    error: Option<&str>,
+    notice: Option<&str>,
+) -> Response {
     let content = admin_console::login_page(error, notice);
     page_response(state, status, &admin_meta(), content)
 }
 
+struct DashboardRender<'a> {
+    token: &'a str,
+    session: &'a SessionRow,
+    page: i64,
+    notice: Option<&'a str>,
+    error: Option<&'a str>,
+    lookup: Option<&'a PaymentLookup>,
+    status: StatusCode,
+}
+
+impl<'a> DashboardRender<'a> {
+    fn new(token: &'a str, session: &'a SessionRow, status: StatusCode) -> Self {
+        Self {
+            token,
+            session,
+            page: 1,
+            notice: None,
+            error: None,
+            lookup: None,
+            status,
+        }
+    }
+}
+
 async fn render_dashboard_response(
     state: &WebState,
-    token: &str,
-    session: &SessionRow,
-    page: i64,
-    notice: Option<&str>,
-    error: Option<&str>,
-    lookup: Option<&PaymentLookup>,
-    status: StatusCode,
+    view: DashboardRender<'_>,
 ) -> Result<Response, ServiceError> {
     let app = &state.app;
-    let overview = admin_service::overview(app, session).await?;
+    let overview = admin_service::overview(app, view.session).await?;
     let refunds = refund_service::refund_queue(app).await?;
     let accounts = admin_service::list_accounts(app).await?;
-    let (audit, audit_total) = admin_service::audit_page(app, page, AUDIT_PER_PAGE).await?;
+    let (audit, audit_total) = admin_service::audit_page(app, view.page, AUDIT_PER_PAGE).await?;
     let risk_signals = polls_store::admin::risk_signals(&app.db).await?;
-    let csrf = admin_service::csrf_token_for(app, token)?;
+    let csrf = admin_service::csrf_token_for(app, view.token)?;
     let data = DashboardData {
         overview: &overview,
         refunds: &refunds,
         accounts: &accounts,
         audit: &audit,
         audit_total,
-        audit_page: page,
+        audit_page: view.page,
         risk_signals: &risk_signals,
-        lookup,
+        lookup: view.lookup,
         csrf: &csrf,
-        username: &session.username,
-        notice,
-        error,
+        username: &view.session.username,
+        notice: view.notice,
+        error: view.error,
         audit_per_page: AUDIT_PER_PAGE,
     };
     let content = admin_console::dashboard(&data);
-    Ok(page_response(state, status, &admin_meta(), content))
+    Ok(page_response(state, view.status, &admin_meta(), content))
 }
 
 pub async fn dashboard(
@@ -133,19 +161,31 @@ pub async fn dashboard(
     Query(query): Query<DashboardQuery>,
 ) -> Response {
     let Some(token) = admin_token(&headers) else {
-        let notice = query.notice.as_deref().and_then(admin_logic::notice_message);
+        let notice = query
+            .notice
+            .as_deref()
+            .and_then(admin_logic::notice_message);
         return login_response(&state, StatusCode::OK, None, notice);
     };
     let session = match admin_service::authenticate(&state.app, &token, None, false).await {
         Ok(session) => session,
         Err(ServiceError::Unauthorized(_)) => {
-            return login_response(&state, StatusCode::OK, Some("Your session expired or was ended. Sign in again."), None);
+            return login_response(
+                &state,
+                StatusCode::OK,
+                Some("Your session expired or was ended. Sign in again."),
+                None,
+            );
         }
         Err(error) => return internal_error(&state, error),
     };
-    let notice = query.notice.as_deref().and_then(admin_logic::notice_message);
     let page = query.page.unwrap_or(1).max(1);
-    match render_dashboard_response(&state, &token, &session, page, notice, None, None, StatusCode::OK).await {
+    let view = DashboardRender {
+        page,
+        notice: query.notice.as_deref(),
+        ..DashboardRender::new(&token, &session, StatusCode::OK)
+    };
+    match render_dashboard_response(&state, view).await {
         Ok(response) => response,
         Err(error) => internal_error(&state, error),
     }
@@ -165,22 +205,34 @@ pub async fn login(
     match admin_service::login(&state.app, &form.username, &form.password).await {
         Ok(result) => {
             let mut response = redirect("/admin?notice=signed_in");
-            if let Ok(value) = HeaderValue::from_str(&admin_cookie(&result.token, state.app.config.cookie_secure)) {
+            if let Ok(value) =
+                HeaderValue::from_str(&admin_cookie(&result.token, state.app.config.cookie_secure))
+            {
                 response.headers_mut().insert(header::SET_COOKIE, value);
             }
             response
         }
-        Err(ServiceError::Unauthorized(_)) => {
-            login_response(&state, StatusCode::UNAUTHORIZED, Some("Invalid credentials."), None)
-        }
-        Err(ServiceError::Config(message)) => {
-            html_error(&state, StatusCode::SERVICE_UNAVAILABLE, "Admin console unavailable", &message)
-        }
+        Err(ServiceError::Unauthorized(_)) => login_response(
+            &state,
+            StatusCode::UNAUTHORIZED,
+            Some("Invalid credentials."),
+            None,
+        ),
+        Err(ServiceError::Config(message)) => html_error(
+            &state,
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Admin console unavailable",
+            &message,
+        ),
         Err(error) => internal_error(&state, error),
     }
 }
 
-async fn require_admin(state: &WebState, headers: &HeaderMap, csrf: &str) -> Result<(String, SessionRow), Response> {
+async fn require_admin(
+    state: &WebState,
+    headers: &HeaderMap,
+    csrf: &str,
+) -> Result<(String, SessionRow), Response> {
     let Some(token) = admin_token(headers) else {
         return Err(redirect("/admin"));
     };
@@ -195,7 +247,12 @@ async fn require_admin(state: &WebState, headers: &HeaderMap, csrf: &str) -> Res
             "/admin",
             "Back to the console",
         )),
-        Err(ServiceError::Config(message)) => Err(html_error(state, StatusCode::SERVICE_UNAVAILABLE, "Admin console unavailable", &message)),
+        Err(ServiceError::Config(message)) => Err(html_error(
+            state,
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Admin console unavailable",
+            &message,
+        )),
         Err(error) => Err(internal_error(state, error)),
     }
 }
@@ -209,9 +266,14 @@ async fn fail_dashboard(
     match error {
         ServiceError::Store(_) | ServiceError::Internal(_) => internal_error(state, error),
         other => {
-            let status = StatusCode::from_u16(other.http_status()).unwrap_or(StatusCode::BAD_REQUEST);
+            let status =
+                StatusCode::from_u16(other.http_status()).unwrap_or(StatusCode::BAD_REQUEST);
             let message = other.to_string();
-            match render_dashboard_response(state, token, session, 1, None, Some(&message), None, status).await {
+            let view = DashboardRender {
+                error: Some(&message),
+                ..DashboardRender::new(token, session, status)
+            };
+            match render_dashboard_response(state, view).await {
                 Ok(response) => response,
                 Err(error) => internal_error(state, error),
             }
@@ -227,12 +289,20 @@ fn refund_notice(outcome: refund_service::RefundOutcome) -> &'static str {
     match outcome {
         refund_service::RefundOutcome::Processed => "refund_processed",
         refund_service::RefundOutcome::NeedsAttention => "refund_needs_attention",
-        refund_service::RefundOutcome::Submitted | refund_service::RefundOutcome::AlreadyDone => "refund_submitted",
-        refund_service::RefundOutcome::InProgress | refund_service::RefundOutcome::NoClaim => "refund_submitted",
+        refund_service::RefundOutcome::Submitted | refund_service::RefundOutcome::AlreadyDone => {
+            "refund_submitted"
+        }
+        refund_service::RefundOutcome::InProgress | refund_service::RefundOutcome::NoClaim => {
+            "refund_submitted"
+        }
     }
 }
 
-pub async fn logout(State(state): State<WebState>, headers: HeaderMap, Form(form): Form<CsrfForm>) -> Response {
+pub async fn logout(
+    State(state): State<WebState>,
+    headers: HeaderMap,
+    Form(form): Form<CsrfForm>,
+) -> Response {
     let (token, _session) = match require_admin(&state, &headers, &form._csrf).await {
         Ok(value) => value,
         Err(response) => return response,
@@ -247,12 +317,18 @@ pub async fn logout(State(state): State<WebState>, headers: HeaderMap, Form(form
     response
 }
 
-pub async fn set_setting(State(state): State<WebState>, headers: HeaderMap, Form(form): Form<SettingForm>) -> Response {
+pub async fn set_setting(
+    State(state): State<WebState>,
+    headers: HeaderMap,
+    Form(form): Form<SettingForm>,
+) -> Response {
     let (token, session) = match require_admin(&state, &headers, &form._csrf).await {
         Ok(value) => value,
         Err(response) => return response,
     };
-    match admin_service::set_setting(&state.app, &session, &form.key, parse_bool(&form.enabled)).await {
+    match admin_service::set_setting(&state.app, &session, &form.key, parse_bool(&form.enabled))
+        .await
+    {
         Ok(()) => notice_redirect("setting_saved", "settings"),
         Err(error) => fail_dashboard(&state, &token, &session, error).await,
     }
@@ -269,7 +345,13 @@ pub async fn set_roster(
         Err(response) => return response,
     };
     let Some(status) = RosterStatus::parse(&form.status) else {
-        return fail_dashboard(&state, &token, &session, ServiceError::Validation("Unknown roster status".into())).await;
+        return fail_dashboard(
+            &state,
+            &token,
+            &session,
+            ServiceError::Validation("Unknown roster status".into()),
+        )
+        .await;
     };
     match admin_service::set_roster(&state.app, &session, &slug, status).await {
         Ok(()) => notice_redirect("roster_saved", "elections"),
@@ -309,7 +391,11 @@ pub async fn reopen_election(
     }
 }
 
-pub async fn refund_retry(State(state): State<WebState>, headers: HeaderMap, Form(form): Form<ReceiptForm>) -> Response {
+pub async fn refund_retry(
+    State(state): State<WebState>,
+    headers: HeaderMap,
+    Form(form): Form<ReceiptForm>,
+) -> Response {
     let (token, session) = match require_admin(&state, &headers, &form._csrf).await {
         Ok(value) => value,
         Err(response) => return response,
@@ -320,18 +406,28 @@ pub async fn refund_retry(State(state): State<WebState>, headers: HeaderMap, For
     }
 }
 
-pub async fn refund_check(State(state): State<WebState>, headers: HeaderMap, Form(form): Form<ReceiptForm>) -> Response {
+pub async fn refund_check(
+    State(state): State<WebState>,
+    headers: HeaderMap,
+    Form(form): Form<ReceiptForm>,
+) -> Response {
     let (token, session) = match require_admin(&state, &headers, &form._csrf).await {
         Ok(value) => value,
         Err(response) => return response,
     };
-    match refund_service::check_refund_for_receipt(&state.app, form.receipt_id.trim(), now_unix()).await {
+    match refund_service::check_refund_for_receipt(&state.app, form.receipt_id.trim(), now_unix())
+        .await
+    {
         Ok(_status) => notice_redirect("refund_checked", "refunds"),
         Err(error) => fail_dashboard(&state, &token, &session, error).await,
     }
 }
 
-pub async fn refund_surplus(State(state): State<WebState>, headers: HeaderMap, Form(form): Form<ReceiptForm>) -> Response {
+pub async fn refund_surplus(
+    State(state): State<WebState>,
+    headers: HeaderMap,
+    Form(form): Form<ReceiptForm>,
+) -> Response {
     let (token, session) = match require_admin(&state, &headers, &form._csrf).await {
         Ok(value) => value,
         Err(response) => return response,
@@ -349,31 +445,32 @@ pub async fn refund_surplus(State(state): State<WebState>, headers: HeaderMap, F
     }
 }
 
-pub async fn lookup(State(state): State<WebState>, headers: HeaderMap, Form(form): Form<LookupForm>) -> Response {
+pub async fn lookup(
+    State(state): State<WebState>,
+    headers: HeaderMap,
+    Form(form): Form<LookupForm>,
+) -> Response {
     let (token, session) = match require_admin(&state, &headers, &form._csrf).await {
         Ok(value) => value,
         Err(response) => return response,
     };
     match admin_service::lookup_payment(&state.app, &session, &form.reference).await {
         Ok(Some(lookup)) => {
-            match render_dashboard_response(&state, &token, &session, 1, None, None, Some(&lookup), StatusCode::OK).await {
+            let view = DashboardRender {
+                lookup: Some(&lookup),
+                ..DashboardRender::new(&token, &session, StatusCode::OK)
+            };
+            match render_dashboard_response(&state, view).await {
                 Ok(response) => response,
                 Err(error) => internal_error(&state, error),
             }
         }
         Ok(None) => {
-            match render_dashboard_response(
-                &state,
-                &token,
-                &session,
-                1,
-                None,
-                Some("Payment reference not found."),
-                None,
-                StatusCode::NOT_FOUND,
-            )
-            .await
-            {
+            let view = DashboardRender {
+                error: Some("Payment reference not found."),
+                ..DashboardRender::new(&token, &session, StatusCode::NOT_FOUND)
+            };
+            match render_dashboard_response(&state, view).await {
                 Ok(response) => response,
                 Err(error) => internal_error(&state, error),
             }
@@ -392,9 +489,16 @@ pub async fn create_account(
         Err(response) => return response,
     };
     if form.password != form.password_confirm {
-        return fail_dashboard(&state, &token, &session, ServiceError::Validation("Passwords do not match.".into())).await;
+        return fail_dashboard(
+            &state,
+            &token,
+            &session,
+            ServiceError::Validation("Passwords do not match.".into()),
+        )
+        .await;
     }
-    match admin_service::create_account(&state.app, &session, &form.username, &form.password).await {
+    match admin_service::create_account(&state.app, &session, &form.username, &form.password).await
+    {
         Ok(_id) => notice_redirect("account_created", "accounts"),
         Err(error) => fail_dashboard(&state, &token, &session, error).await,
     }
@@ -410,7 +514,14 @@ pub async fn set_account_active(
         Ok(value) => value,
         Err(response) => return response,
     };
-    match admin_service::set_account_active(&state.app, &session, target_id, parse_bool(&form.active)).await {
+    match admin_service::set_account_active(
+        &state.app,
+        &session,
+        target_id,
+        parse_bool(&form.active),
+    )
+    .await
+    {
         Ok(()) => notice_redirect("account_updated", "accounts"),
         Err(error) => fail_dashboard(&state, &token, &session, error).await,
     }

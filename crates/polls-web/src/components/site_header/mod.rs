@@ -3,10 +3,10 @@ use maud::{Html, html};
 pub fn render() -> Html {
     html! {
         header class="site-header" {
-            a class="brand" href="/" aria-label="The Polls home" {
+            a class="brand" href="/" {
                 svg class="brand-seal" viewBox="0 0 64 64" aria-hidden="true" focusable="false" {
-                    circle cx="32" cy="32" r="30" fill="none" stroke="currentColor" stroke-width="2";
-                    circle cx="32" cy="32" r="21" fill="none" stroke="currentColor" stroke-width="1.5";
+                    circle cx="32" cy="32" r="30" fill="none" stroke="currentColor" stroke-width="2" {}
+                    circle cx="32" cy="32" r="21" fill="none" stroke="currentColor" stroke-width="1.5" {}
                     text x="32" y="41" text-anchor="middle" class="brand-seal-initial" { "P" }
                 }
                 span {

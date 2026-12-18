@@ -14,7 +14,12 @@ pub struct PageMeta<'a> {
 
 impl<'a> PageMeta<'a> {
     pub fn new(title: &'a str, description: &'a str, canonical_path: &'a str) -> Self {
-        Self { title, description, canonical_path, noindex: false }
+        Self {
+            title,
+            description,
+            canonical_path,
+            noindex: false,
+        }
     }
 
     pub fn noindex(mut self) -> Self {
@@ -76,7 +81,7 @@ pub fn page(config: &Config, meta: &PageMeta<'_>, content: Html) -> Html {
                 meta name="twitter:description" content=(meta.description);
                 meta name="twitter:image" content=(og_image);
                 link rel="stylesheet" href="/assets/app.css";
-                script src="/assets/app.js" defer;
+                script src="/assets/app.js" defer {}
             }
             body {
                 div class="site-shell" {
@@ -105,7 +110,13 @@ pub fn demo_banner(demo: bool) -> Html {
     }
 }
 
-pub fn error_page(config: &Config, title: &str, message: &str, back_href: &str, back_label: &str) -> Html {
+pub fn error_page(
+    config: &Config,
+    title: &str,
+    message: &str,
+    back_href: &str,
+    back_label: &str,
+) -> Html {
     page(
         config,
         &PageMeta::new(title, message, "/").noindex(),

@@ -11,7 +11,7 @@ pub fn render(candidates: &[Candidate], source_url: &str, source_label: &str) ->
         };
     }
     html! {
-        div class="table-wrap candidate-table-wrap" {
+        div class="table-wrap candidate-table-wrap" role="region" aria-label="Candidate tickets table" tabindex="0" {
             table class="data-table candidate-table" {
                 caption class="sr-only" { "Candidate tickets on this ballot" }
                 thead {

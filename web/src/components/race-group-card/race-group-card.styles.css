@@ -1,8 +1,0 @@
-/* Race groups with no published roster yet (Senate, House, State Assembly):
-   the group is signposted, the stamp says why it cannot be voted on. */
-
-.race-group-section { padding-top: 48px; padding-bottom: 8px; }
-.race-group-card { margin-top: 26px; padding: 24px; border: 2px dashed var(--muted); background: var(--paper); display: grid; gap: 10px; }
-.race-group-card-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.race-group-card h3 { margin: 2px 0 0; color: var(--ink); font: 900 22px/1.15 var(--sans); letter-spacing: -.01em; text-transform: uppercase; }
-.race-group-card p { margin: 0; max-width: 62ch; color: #31473a; font-size: 13px; line-height: 1.65; }

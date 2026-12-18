@@ -30,7 +30,11 @@ pub async fn grid(
     }
 }
 
-async fn grid_inner(state: &WebState, scope: &str, query: Option<&str>) -> Result<Html, polls_store::StoreError> {
+async fn grid_inner(
+    state: &WebState,
+    scope: &str,
+    query: Option<&str>,
+) -> Result<Html, polls_store::StoreError> {
     let (effective, _now, items) = load_all(&state.app).await?;
     let demo = effective.demo_active();
     match scope {
@@ -48,11 +52,16 @@ async fn grid_inner(state: &WebState, scope: &str, query: Option<&str>) -> Resul
                 .collect();
             let finder = finder_polls(&governorship);
             let matched: Vec<String> = match query {
-                Some(q) if !q.trim().is_empty() => crate::components::state_finder::logic::filter(&finder, q)
-                    .into_iter()
-                    .map(|poll| poll.slug.clone())
+                Some(q) if !q.trim().is_empty() => {
+                    crate::components::state_finder::logic::filter(&finder, q)
+                        .into_iter()
+                        .map(|poll| poll.slug.clone())
+                        .collect()
+                }
+                _ => governorship
+                    .iter()
+                    .map(|item| item.election.slug.clone())
                     .collect(),
-                _ => governorship.iter().map(|item| item.election.slug.clone()).collect(),
             };
             let rows: Vec<ElectionWithTally> = governorship
                 .into_iter()
@@ -67,12 +76,18 @@ async fn grid_inner(state: &WebState, scope: &str, query: Option<&str>) -> Resul
 pub async fn tally_fragment(State(state): State<WebState>, Path(slug): Path<String>) -> Response {
     match tally_fragment_inner(&state, &slug).await {
         Ok(Some(html)) => html_response(StatusCode::OK, html),
-        Ok(None) => html_response(StatusCode::NOT_FOUND, maud::html! { p { "Poll not found" } }),
+        Ok(None) => html_response(
+            StatusCode::NOT_FOUND,
+            maud::html! { p { "Poll not found" } },
+        ),
         Err(error) => internal_error(&state, error),
     }
 }
 
-async fn tally_fragment_inner(state: &WebState, slug: &str) -> Result<Option<Html>, polls_store::StoreError> {
+async fn tally_fragment_inner(
+    state: &WebState,
+    slug: &str,
+) -> Result<Option<Html>, polls_store::StoreError> {
     let app = &state.app;
     let effective = app.effective_config().await;
     let demo = effective.demo_active();

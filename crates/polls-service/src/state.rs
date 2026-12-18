@@ -22,11 +22,21 @@ impl App {
             .timeout(Duration::from_secs(15))
             .build()
             .expect("reqwest client with static config");
-        Self { db, config, http, metrics: Arc::new(Metrics::default()) }
+        Self {
+            db,
+            config,
+            http,
+            metrics: Arc::new(Metrics::default()),
+        }
     }
 
     pub fn with_http(db: SqlitePool, config: Config, http: reqwest::Client) -> Self {
-        Self { db, config, http, metrics: Arc::new(Metrics::default()) }
+        Self {
+            db,
+            config,
+            http,
+            metrics: Arc::new(Metrics::default()),
+        }
     }
 
     /// Environment defaults with any console toggles applied on top. Loaded per
@@ -43,7 +53,9 @@ impl App {
                     }
                 }
             }
-            Err(error) => tracing::warn!(%error, "could not load console settings; using environment defaults"),
+            Err(error) => {
+                tracing::warn!(%error, "could not load console settings; using environment defaults")
+            }
         }
         if config.admin_password_hash.is_none() {
             let has_admin = admin::count_active_admins(&self.db).await.unwrap_or(0) > 0;

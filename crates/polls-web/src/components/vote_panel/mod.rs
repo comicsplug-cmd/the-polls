@@ -1,6 +1,6 @@
 use maud::{Html, html};
 use polls_core::config::COUNTRIES;
-use polls_core::domain::{Candidate, Election, PollState, NIGERIAN_STATES};
+use polls_core::domain::{Candidate, Election, NIGERIAN_STATES, PollState};
 
 pub mod logic;
 

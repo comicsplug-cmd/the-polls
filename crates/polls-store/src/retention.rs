@@ -28,10 +28,11 @@ pub async fn run_retention(pool: &SqlitePool, now: i64) -> Result<RetentionRepor
         .fetch_all(&mut *tx)
         .await?;
     for election_id in elections_60 {
-        let already: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM tally_archives WHERE election_id=?")
-            .bind(election_id)
-            .fetch_one(&mut *tx)
-            .await?;
+        let already: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM tally_archives WHERE election_id=?")
+                .bind(election_id)
+                .fetch_one(&mut *tx)
+                .await?;
         if already == 0 {
             sqlx::query(
                 "INSERT INTO tally_archives(election_id,party,candidate_label,total,archived_at) \
@@ -56,15 +57,18 @@ pub async fn run_retention(pool: &SqlitePool, now: i64) -> Result<RetentionRepor
         report.detached_ballots += detached.rows_affected() as i64;
     }
 
-    let elections_365: Vec<i64> = sqlx::query_scalar("SELECT id FROM elections WHERE close_at <= ?")
-        .bind(cutoff365)
-        .fetch_all(&mut *tx)
-        .await?;
-    for election_id in elections_365 {
-        let purged = sqlx::query("DELETE FROM payments WHERE ballot_id IN (SELECT id FROM ballots WHERE election_id=?)")
-            .bind(election_id)
-            .execute(&mut *tx)
+    let elections_365: Vec<i64> =
+        sqlx::query_scalar("SELECT id FROM elections WHERE close_at <= ?")
+            .bind(cutoff365)
+            .fetch_all(&mut *tx)
             .await?;
+    for election_id in elections_365 {
+        let purged = sqlx::query(
+            "DELETE FROM payments WHERE ballot_id IN (SELECT id FROM ballots WHERE election_id=?)",
+        )
+        .bind(election_id)
+        .execute(&mut *tx)
+        .await?;
         report.purged_payments += purged.rows_affected() as i64;
         sqlx::query("DELETE FROM card_locks WHERE election_id=?")
             .bind(election_id)
@@ -88,12 +92,14 @@ pub async fn run_retention(pool: &SqlitePool, now: i64) -> Result<RetentionRepor
         .await?;
 
     if report.detached_ballots > 0 || report.purged_payments > 0 {
-        sqlx::query("INSERT INTO privacy_purge_log(detached_ballots,purged_payments,ran_at) VALUES(?,?,?)")
-            .bind(report.detached_ballots)
-            .bind(report.purged_payments)
-            .bind(now)
-            .execute(&mut *tx)
-            .await?;
+        sqlx::query(
+            "INSERT INTO privacy_purge_log(detached_ballots,purged_payments,ran_at) VALUES(?,?,?)",
+        )
+        .bind(report.detached_ballots)
+        .bind(report.purged_payments)
+        .bind(now)
+        .execute(&mut *tx)
+        .await?;
     }
     tx.commit().await?;
     Ok(report)

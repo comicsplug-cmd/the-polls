@@ -1,4 +1,3 @@
-
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
@@ -68,13 +67,23 @@ pub fn poll_cards(items: &[ElectionWithTally], demo: bool) -> Html {
 }
 
 /// The home page grid wrapper that the browser refreshes every 30 seconds.
-pub fn grid_wrapper(items: &[ElectionWithTally], demo: bool, featured: bool, scope: &str, query: Option<&str>) -> Html {
+pub fn grid_wrapper(
+    items: &[ElectionWithTally],
+    demo: bool,
+    featured: bool,
+    scope: &str,
+    query: Option<&str>,
+) -> Html {
     let mut url = format!("/partials/grid/{scope}");
     if let Some(q) = query.filter(|q| !q.trim().is_empty()) {
         let encoded: String = url::form_urlencoded::byte_serialize(q.as_bytes()).collect();
         url.push_str(&format!("?q={encoded}"));
     }
-    let class = if featured { "poll-grid poll-grid-featured" } else { "poll-grid" };
+    let class = if featured {
+        "poll-grid poll-grid-featured"
+    } else {
+        "poll-grid"
+    };
     html! {
         div class="grid-live" data-tally-poll data-url=(url) data-interval="30000" {
             div class=(class) {
@@ -94,8 +103,14 @@ pub async fn home(State(state): State<WebState>) -> Response {
 async fn home_inner(state: &WebState) -> Result<Response, polls_store::StoreError> {
     let app = &state.app;
     let (effective, now, items) = load_all(app).await?;
-    let presidential: Vec<&ElectionWithTally> = items.iter().filter(|i| i.election.slug.starts_with("president")).collect();
-    let governorship: Vec<&ElectionWithTally> = items.iter().filter(|i| !i.election.slug.starts_with("president")).collect();
+    let presidential: Vec<&ElectionWithTally> = items
+        .iter()
+        .filter(|i| i.election.slug.starts_with("president"))
+        .collect();
+    let governorship: Vec<&ElectionWithTally> = items
+        .iter()
+        .filter(|i| !i.election.slug.starts_with("president"))
+        .collect();
     let demo = effective.demo_active();
 
     let open_items: Vec<&ElectionWithTally> = items.iter().filter(|i| i.state.is_open()).collect();
@@ -109,7 +124,11 @@ async fn home_inner(state: &WebState) -> Result<Response, polls_store::StoreErro
     let (featured_href, featured_label) = match featured {
         Some(item) => (
             format!("/election/{}", item.election.slug),
-            if item.state.is_open() { "Vote now".to_owned() } else { "View the ballot".to_owned() },
+            if item.state.is_open() {
+                "Vote now".to_owned()
+            } else {
+                "View the ballot".to_owned()
+            },
         ),
         None => ("#federal".to_owned(), "Choose a poll".to_owned()),
     };
@@ -130,9 +149,17 @@ async fn home_inner(state: &WebState) -> Result<Response, polls_store::StoreErro
     let window_line_1 = if voting_open {
         "Now —".to_owned()
     } else {
-        earliest_open.map(format_date_short).unwrap_or_else(|| "—".into())
+        earliest_open
+            .map(format_date_short)
+            .unwrap_or_else(|| "—".into())
     };
-    let window_line_2 = if voting_open { closing_label.clone() } else { latest_close.map(format_date_short).unwrap_or_else(|| "—".into()) };
+    let window_line_2 = if voting_open {
+        closing_label.clone()
+    } else {
+        latest_close
+            .map(format_date_short)
+            .unwrap_or_else(|| "—".into())
+    };
     let note_copy = if voting_open {
         "Voting is open now. The public count updates as verified payments settle."
     } else if latest_close.is_some_and(|close| now > close) {
@@ -233,7 +260,11 @@ async fn home_inner(state: &WebState) -> Result<Response, polls_store::StoreErro
             a class="button button-outline" href="/archive" { "Visit the archive " span aria-hidden="true" { "→" } }
         }
     };
-    let meta = PageMeta::new("", "An independent Nigerian paid mock poll. Not INEC, not an official election, and not a scientific poll.", "/");
+    let meta = PageMeta::new(
+        "",
+        "An independent Nigerian paid mock poll. Not INEC, not an official election, and not a scientific poll.",
+        "/",
+    );
     Ok(page_response(state, StatusCode::OK, &meta, content))
 }
 
@@ -251,7 +282,10 @@ async fn federal_inner(state: &WebState) -> Result<Response, polls_store::StoreE
         .into_iter()
         .filter(|item| item.election.slug.starts_with("president"))
         .collect();
-    let candidate_count = presidential.first().map(|item| item.tally.results.len()).unwrap_or(0);
+    let candidate_count = presidential
+        .first()
+        .map(|item| item.tally.results.len())
+        .unwrap_or(0);
     let content = html! {
         (demo_banner(demo))
         section class="election-mast wrap" {
@@ -286,7 +320,7 @@ async fn federal_inner(state: &WebState) -> Result<Response, polls_store::StoreE
             article class="race-group-card" {
                 div class="race-group-card-top" {
                     span class="record-number" { "FEDERAL · SENATE" }
-                    span class="status-pill" { span class="status-dot"; "Roster not published" }
+                    span class="status-pill" { span class="status-dot" {} "Roster not published" }
                 }
                 h3 { "Senate races are not on the ballot yet" }
                 p {
@@ -304,7 +338,7 @@ async fn federal_inner(state: &WebState) -> Result<Response, polls_store::StoreE
             article class="race-group-card" {
                 div class="race-group-card-top" {
                     span class="record-number" { "FEDERAL · HOUSE OF REPRESENTATIVES" }
-                    span class="status-pill" { span class="status-dot"; "Roster not published" }
+                    span class="status-pill" { span class="status-dot" {} "Roster not published" }
                 }
                 h3 { "House races are not on the ballot yet" }
                 p {
@@ -321,14 +355,20 @@ async fn federal_inner(state: &WebState) -> Result<Response, polls_store::StoreE
     Ok(page_response(state, StatusCode::OK, &meta, content))
 }
 
-pub async fn state_page(State(state): State<WebState>, Query(query): Query<StateQuery>) -> Response {
+pub async fn state_page(
+    State(state): State<WebState>,
+    Query(query): Query<StateQuery>,
+) -> Response {
     match state_inner(&state, query).await {
         Ok(response) => response,
         Err(error) => internal_error(&state, error),
     }
 }
 
-async fn state_inner(state: &WebState, query: StateQuery) -> Result<Response, polls_store::StoreError> {
+async fn state_inner(
+    state: &WebState,
+    query: StateQuery,
+) -> Result<Response, polls_store::StoreError> {
     let (effective, _now, items) = load_all(&state.app).await?;
     let demo = effective.demo_active();
     let governorship: Vec<ElectionWithTally> = items
@@ -366,7 +406,7 @@ async fn state_inner(state: &WebState, query: StateQuery) -> Result<Response, po
             article class="race-group-card" {
                 div class="race-group-card-top" {
                     span class="record-number" { "STATE · STATE HOUSE OF ASSEMBLY" }
-                    span class="status-pill" { span class="status-dot"; "Roster not published" }
+                    span class="status-pill" { span class="status-dot" {} "Roster not published" }
                 }
                 h3 { "State assembly races are not on the ballot yet" }
                 p {
@@ -431,7 +471,9 @@ pub async fn render_election_with_status(
     let closed_like = matches!(poll_state, PollState::Closed | PollState::ForceClosed);
     let pill_class = match poll_state {
         PollState::Open => "status-pill status-open",
-        PollState::Closed | PollState::ForceClosed | PollState::Excluded => "status-pill status-closed",
+        PollState::Closed | PollState::ForceClosed | PollState::Excluded => {
+            "status-pill status-closed"
+        }
         PollState::RosterPending => "status-pill status-bad",
         _ => "status-pill",
     };
@@ -476,7 +518,7 @@ pub async fn render_election_with_status(
                         " · Poll closes " (format_date_long(election.close_at))
                     }
                 }
-                span class=(pill_class) { span class="status-dot"; (pill_label) }
+                span class=(pill_class) { span class="status-dot" {} (pill_label) }
             }
             div class="election-meta" {
                 div {
@@ -569,7 +611,11 @@ pub async fn render_election_with_status(
 }
 
 /// Render the full election detail page (200 OK).
-pub async fn render_election_page(state: &WebState, slug: &str, error: Option<&str>) -> Result<Response, polls_store::StoreError> {
+pub async fn render_election_page(
+    state: &WebState,
+    slug: &str,
+    error: Option<&str>,
+) -> Result<Response, polls_store::StoreError> {
     render_election_with_status(state, slug, error, StatusCode::OK).await
 }
 
@@ -627,9 +673,16 @@ pub async fn find(State(state): State<WebState>, Query(query): Query<FindQuery>)
     page_response(&state, StatusCode::OK, &meta, content)
 }
 
-fn receipt_rate_limit(state: &WebState, headers: &HeaderMap, peer: Option<std::net::SocketAddr>) -> Option<Response> {
+fn receipt_rate_limit(
+    state: &WebState,
+    headers: &HeaderMap,
+    peer: Option<std::net::SocketAddr>,
+) -> Option<Response> {
     let key = client_key(headers, peer, state.app.config.trusted_proxy_hops);
-    if let Err(limited) = state.limits.check(polls_core::ratelimit::Namespace::ReceiptLookup, &key) {
+    if let Err(limited) = state
+        .limits
+        .check(polls_core::ratelimit::Namespace::ReceiptLookup, &key)
+    {
         polls_service::metrics::Metrics::inc(&state.app.metrics.rate_limited);
         return Some(html_rate_limited(state, limited.retry_after));
     }
@@ -657,8 +710,14 @@ pub async fn receipt(
     };
     match ballots::find_receipt(&state.app.db, &lookup).await {
         Ok(Some(receipt)) => {
-            let content = html! { section class="receipt-page" { (receipt_view::render(&receipt)) } };
-            let meta = PageMeta::new("Receipt", "Candidate-blind receipt status for The Polls.", "/receipt").noindex();
+            let content =
+                html! { section class="receipt-page" { (receipt_view::render(&receipt)) } };
+            let meta = PageMeta::new(
+                "Receipt",
+                "Candidate-blind receipt status for The Polls.",
+                "/receipt",
+            )
+            .noindex();
             page_response(&state, StatusCode::OK, &meta, content)
         }
         Ok(None) => html_error_with_link(
@@ -673,9 +732,16 @@ pub async fn receipt(
     }
 }
 
-pub async fn receipt_fragment(State(state): State<WebState>, Path(receipt_id): Path<String>) -> Response {
+pub async fn receipt_fragment(
+    State(state): State<WebState>,
+    Path(receipt_id): Path<String>,
+) -> Response {
     let Some(lookup) = polls_core::normalize_public_ref(&receipt_id) else {
-        return api_error(StatusCode::BAD_REQUEST, "invalid_receipt", "Receipt ID not recognised");
+        return api_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_receipt",
+            "Receipt ID not recognised",
+        );
     };
     match ballots::find_receipt(&state.app.db, &lookup).await {
         Ok(Some(receipt)) => html_response(StatusCode::OK, receipt_view::render(&receipt)),
@@ -826,7 +892,11 @@ pub async fn terms(State(state): State<WebState>) -> Response {
             }
         }
     };
-    let meta = PageMeta::new("Terms", "Terms for taking part in The Polls mock poll.", "/terms");
+    let meta = PageMeta::new(
+        "Terms",
+        "Terms for taking part in The Polls mock poll.",
+        "/terms",
+    );
     page_response(&state, StatusCode::OK, &meta, content)
 }
 
@@ -842,7 +912,10 @@ async fn archive_inner(state: &WebState) -> Result<Response, polls_store::StoreE
     let (_effective, now, items) = load_all(app).await?;
     let closed: Vec<&ElectionWithTally> = items
         .iter()
-        .filter(|item| matches!(item.state, PollState::Closed | PollState::ForceClosed) || now > item.election.close_at)
+        .filter(|item| {
+            matches!(item.state, PollState::Closed | PollState::ForceClosed)
+                || now > item.election.close_at
+        })
         .collect();
     let content = html! {
         section class="archive-page" {

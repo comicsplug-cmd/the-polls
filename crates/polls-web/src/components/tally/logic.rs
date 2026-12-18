@@ -1,6 +1,10 @@
 pub fn heading(is_empty: bool, compact: bool) -> &'static str {
     if is_empty {
-        if compact { "Candidate tickets" } else { "Not counted yet" }
+        if compact {
+            "Candidate tickets"
+        } else {
+            "Not counted yet"
+        }
     } else if compact {
         "Who's leading?"
     } else {
@@ -20,7 +24,11 @@ pub fn eyebrow(is_empty: bool, compact: bool) -> &'static str {
 
 pub fn empty_line(compact: bool, demo: bool) -> &'static str {
     if compact {
-        if demo { "The test ballot is open." } else { "Voting has not opened yet." }
+        if demo {
+            "The test ballot is open."
+        } else {
+            "Voting has not opened yet."
+        }
     } else {
         "Verified payments appear here as they settle."
     }
@@ -52,7 +60,10 @@ mod tests {
 
     #[test]
     fn captions_cover_empty_archived_and_live() {
-        assert_eq!(caption(true, true, false), "Waiting for the first verified ballot.");
+        assert_eq!(
+            caption(true, true, false),
+            "Waiting for the first verified ballot."
+        );
         assert_eq!(caption(false, true, false), "Refreshes every 30 seconds.");
         assert_eq!(caption(false, false, true), "Final archived count.");
         assert_eq!(caption(false, false, false), "Final count.");
@@ -62,6 +73,9 @@ mod tests {
     fn empty_line_differs_for_compact_and_demo() {
         assert_eq!(empty_line(true, false), "Voting has not opened yet.");
         assert_eq!(empty_line(true, true), "The test ballot is open.");
-        assert_eq!(empty_line(false, false), "Verified payments appear here as they settle.");
+        assert_eq!(
+            empty_line(false, false),
+            "Verified payments appear here as they settle."
+        );
     }
 }

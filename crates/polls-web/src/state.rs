@@ -12,6 +12,9 @@ pub struct WebState {
 
 impl WebState {
     pub fn new(app: Arc<App>) -> Self {
-        Self { app, limits: Arc::new(RateLimiter::new()) }
+        Self {
+            app,
+            limits: Arc::new(RateLimiter::new()),
+        }
     }
 }

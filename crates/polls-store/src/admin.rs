@@ -31,7 +31,15 @@ pub async fn save_setting(
     .bind(now)
     .execute(&mut *tx)
     .await?;
-    insert_audit_tx(&mut tx, actor_id, "setting_changed", key, &json!({ "enabled": enabled }), now).await?;
+    insert_audit_tx(
+        &mut tx,
+        actor_id,
+        "setting_changed",
+        key,
+        &json!({ "enabled": enabled }),
+        now,
+    )
+    .await?;
     tx.commit().await?;
     Ok(())
 }
@@ -44,14 +52,16 @@ pub async fn insert_audit(
     detail: serde_json::Value,
     now: i64,
 ) -> Result<(), StoreError> {
-    sqlx::query("INSERT INTO admin_audit(admin_id,action,target,created_at,detail) VALUES(?,?,?,?,?)")
-        .bind(actor_id)
-        .bind(action)
-        .bind(target)
-        .bind(now)
-        .bind(detail.to_string())
-        .execute(pool)
-        .await?;
+    sqlx::query(
+        "INSERT INTO admin_audit(admin_id,action,target,created_at,detail) VALUES(?,?,?,?,?)",
+    )
+    .bind(actor_id)
+    .bind(action)
+    .bind(target)
+    .bind(now)
+    .bind(detail.to_string())
+    .execute(pool)
+    .await?;
     Ok(())
 }
 
@@ -63,14 +73,16 @@ async fn insert_audit_tx(
     detail: &serde_json::Value,
     now: i64,
 ) -> Result<(), StoreError> {
-    sqlx::query("INSERT INTO admin_audit(admin_id,action,target,created_at,detail) VALUES(?,?,?,?,?)")
-        .bind(actor_id)
-        .bind(action)
-        .bind(target)
-        .bind(now)
-        .bind(detail.to_string())
-        .execute(&mut **tx)
-        .await?;
+    sqlx::query(
+        "INSERT INTO admin_audit(admin_id,action,target,created_at,detail) VALUES(?,?,?,?,?)",
+    )
+    .bind(actor_id)
+    .bind(action)
+    .bind(target)
+    .bind(now)
+    .bind(detail.to_string())
+    .execute(&mut **tx)
+    .await?;
     Ok(())
 }
 
@@ -84,7 +96,11 @@ pub struct AuditRow {
     pub detail: String,
 }
 
-pub async fn list_audit(pool: &SqlitePool, limit: i64, offset: i64) -> Result<Vec<AuditRow>, StoreError> {
+pub async fn list_audit(
+    pool: &SqlitePool,
+    limit: i64,
+    offset: i64,
+) -> Result<Vec<AuditRow>, StoreError> {
     let rows = sqlx::query_as::<_, AuditRow>(
         "SELECT a.id, COALESCE(adm.username, 'admin #' || a.admin_id) AS username, a.action, a.target, a.created_at, a.detail \
          FROM admin_audit a LEFT JOIN admins adm ON adm.id=a.admin_id \
@@ -98,7 +114,9 @@ pub async fn list_audit(pool: &SqlitePool, limit: i64, offset: i64) -> Result<Ve
 }
 
 pub async fn count_audit(pool: &SqlitePool) -> Result<i64, StoreError> {
-    Ok(sqlx::query_scalar("SELECT COUNT(*) FROM admin_audit").fetch_one(pool).await?)
+    Ok(sqlx::query_scalar("SELECT COUNT(*) FROM admin_audit")
+        .fetch_one(pool)
+        .await?)
 }
 
 pub struct AdminCredentials {
@@ -107,17 +125,28 @@ pub struct AdminCredentials {
     pub active: bool,
 }
 
-pub async fn find_admin_by_username(pool: &SqlitePool, username: &str) -> Result<Option<AdminCredentials>, StoreError> {
+pub async fn find_admin_by_username(
+    pool: &SqlitePool,
+    username: &str,
+) -> Result<Option<AdminCredentials>, StoreError> {
     let row: Option<(i64, String, i64)> =
         sqlx::query_as("SELECT id, password_hash, active FROM admins WHERE username=?")
             .bind(username)
             .fetch_optional(pool)
             .await?;
-    Ok(row.map(|(id, password_hash, active)| AdminCredentials { id, password_hash, active: active != 0 }))
+    Ok(row.map(|(id, password_hash, active)| AdminCredentials {
+        id,
+        password_hash,
+        active: active != 0,
+    }))
 }
 
 pub async fn count_active_admins(pool: &SqlitePool) -> Result<i64, StoreError> {
-    Ok(sqlx::query_scalar("SELECT COUNT(*) FROM admins WHERE active=1").fetch_one(pool).await?)
+    Ok(
+        sqlx::query_scalar("SELECT COUNT(*) FROM admins WHERE active=1")
+            .fetch_one(pool)
+            .await?,
+    )
 }
 
 pub async fn create_session(
@@ -146,7 +175,11 @@ pub struct SessionRow {
     pub csrf_hash: String,
 }
 
-pub async fn find_session(pool: &SqlitePool, token_hash: &str, now: i64) -> Result<Option<SessionRow>, StoreError> {
+pub async fn find_session(
+    pool: &SqlitePool,
+    token_hash: &str,
+    now: i64,
+) -> Result<Option<SessionRow>, StoreError> {
     let row: Option<(i64, String, String)> = sqlx::query_as(
         "SELECT s.admin_id, a.username, s.csrf_hash FROM admin_sessions s JOIN admins a ON a.id=s.admin_id \
          WHERE s.token_hash=? AND s.expires_at > ? AND a.active=1",
@@ -155,7 +188,11 @@ pub async fn find_session(pool: &SqlitePool, token_hash: &str, now: i64) -> Resu
     .bind(now)
     .fetch_optional(pool)
     .await?;
-    Ok(row.map(|(admin_id, username, csrf_hash)| SessionRow { admin_id, username, csrf_hash }))
+    Ok(row.map(|(admin_id, username, csrf_hash)| SessionRow {
+        admin_id,
+        username,
+        csrf_hash,
+    }))
 }
 
 pub async fn delete_session(pool: &SqlitePool, token_hash: &str) -> Result<(), StoreError> {
@@ -166,7 +203,11 @@ pub async fn delete_session(pool: &SqlitePool, token_hash: &str) -> Result<(), S
     Ok(())
 }
 
-pub async fn touch_last_login(pool: &SqlitePool, admin_id: i64, now: i64) -> Result<(), StoreError> {
+pub async fn touch_last_login(
+    pool: &SqlitePool,
+    admin_id: i64,
+    now: i64,
+) -> Result<(), StoreError> {
     sqlx::query("UPDATE admins SET last_login_at=? WHERE id=?")
         .bind(now)
         .bind(admin_id)
@@ -201,20 +242,30 @@ pub async fn create_admin(
     now: i64,
 ) -> Result<i64, StoreError> {
     let mut tx = pool.begin().await?;
-    let id = sqlx::query_scalar::<_, i64>("INSERT INTO admins(username,password_hash,active,created_at) VALUES(?,?,1,?) RETURNING id")
-        .bind(username)
-        .bind(password_hash)
-        .bind(now)
-        .fetch_one(&mut *tx)
-        .await
-        .map_err(|e| {
-            if e.to_string().contains("UNIQUE") {
-                StoreError::Conflict("That username is already taken")
-            } else {
-                StoreError::Database(e)
-            }
-        })?;
-    insert_audit_tx(&mut tx, actor_id, "admin_created", username, &json!({}), now).await?;
+    let id = sqlx::query_scalar::<_, i64>(
+        "INSERT INTO admins(username,password_hash,active,created_at) VALUES(?,?,1,?) RETURNING id",
+    )
+    .bind(username)
+    .bind(password_hash)
+    .bind(now)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|e| {
+        if e.to_string().contains("UNIQUE") {
+            StoreError::Conflict("That username is already taken")
+        } else {
+            StoreError::Database(e)
+        }
+    })?;
+    insert_audit_tx(
+        &mut tx,
+        actor_id,
+        "admin_created",
+        username,
+        &json!({}),
+        now,
+    )
+    .await?;
     tx.commit().await?;
     Ok(id)
 }
@@ -235,10 +286,11 @@ pub async fn set_admin_active(
     now: i64,
 ) -> Result<AdminActiveOutcome, StoreError> {
     let mut tx = pool.begin().await?;
-    let target: Option<(String, i64)> = sqlx::query_as("SELECT username, active FROM admins WHERE id=?")
-        .bind(target_id)
-        .fetch_optional(&mut *tx)
-        .await?;
+    let target: Option<(String, i64)> =
+        sqlx::query_as("SELECT username, active FROM admins WHERE id=?")
+            .bind(target_id)
+            .fetch_optional(&mut *tx)
+            .await?;
     let Some((username, _)) = target else {
         return Ok(AdminActiveOutcome::NotFound);
     };
@@ -258,7 +310,11 @@ pub async fn set_admin_active(
         .bind(target_id)
         .execute(&mut *tx)
         .await?;
-    let action = if active { "admin_activated" } else { "admin_deactivated" };
+    let action = if active {
+        "admin_activated"
+    } else {
+        "admin_deactivated"
+    };
     insert_audit_tx(&mut tx, actor_id, action, &username, &json!({}), now).await?;
     tx.commit().await?;
     Ok(AdminActiveOutcome::Updated)
@@ -293,13 +349,20 @@ pub async fn set_roster_status(
     Ok(true)
 }
 
-pub async fn force_close(pool: &SqlitePool, slug: &str, actor_id: i64, now: i64) -> Result<bool, StoreError> {
+pub async fn force_close(
+    pool: &SqlitePool,
+    slug: &str,
+    actor_id: i64,
+    now: i64,
+) -> Result<bool, StoreError> {
     let mut tx = pool.begin().await?;
-    let updated = sqlx::query("UPDATE elections SET force_closed_at=? WHERE slug=? AND force_closed_at IS NULL")
-        .bind(now)
-        .bind(slug)
-        .execute(&mut *tx)
-        .await?;
+    let updated = sqlx::query(
+        "UPDATE elections SET force_closed_at=? WHERE slug=? AND force_closed_at IS NULL",
+    )
+    .bind(now)
+    .bind(slug)
+    .execute(&mut *tx)
+    .await?;
     if updated.rows_affected() == 0 {
         return Ok(false);
     }
@@ -308,12 +371,19 @@ pub async fn force_close(pool: &SqlitePool, slug: &str, actor_id: i64, now: i64)
     Ok(true)
 }
 
-pub async fn reopen_election(pool: &SqlitePool, slug: &str, actor_id: i64, now: i64) -> Result<bool, StoreError> {
+pub async fn reopen_election(
+    pool: &SqlitePool,
+    slug: &str,
+    actor_id: i64,
+    now: i64,
+) -> Result<bool, StoreError> {
     let mut tx = pool.begin().await?;
-    let updated = sqlx::query("UPDATE elections SET force_closed_at=NULL WHERE slug=? AND force_closed_at IS NOT NULL")
-        .bind(slug)
-        .execute(&mut *tx)
-        .await?;
+    let updated = sqlx::query(
+        "UPDATE elections SET force_closed_at=NULL WHERE slug=? AND force_closed_at IS NOT NULL",
+    )
+    .bind(slug)
+    .execute(&mut *tx)
+    .await?;
     if updated.rows_affected() == 0 {
         return Ok(false);
     }
@@ -369,10 +439,12 @@ pub async fn risk_signals(pool: &SqlitePool) -> Result<Vec<RiskSignalRow>, Store
     .await?;
     Ok(rows
         .into_iter()
-        .map(|(poll, repeated_device_groups, ballots_with_repeats)| RiskSignalRow {
-            poll,
-            repeated_device_groups,
-            ballots_with_repeats,
-        })
+        .map(
+            |(poll, repeated_device_groups, ballots_with_repeats)| RiskSignalRow {
+                poll,
+                repeated_device_groups,
+                ballots_with_repeats,
+            },
+        )
         .collect())
 }

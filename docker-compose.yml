@@ -1,24 +1,23 @@
-# One-command hosting for the API and the website.
+# Local development stack for The Polls — one Rust binary and a SQLite volume.
 #
-#   cp .env.example .env     # then fill in the Paystack/HMAC/admin values
+#   cp .env.example .env     # fill in Paystack/HMAC/admin values (or use test mode)
 #   docker compose up -d --build
-#   open http://127.0.0.1:3000
+#   open http://127.0.0.1:8080
 #
-# For production TLS, set POLL_DOMAIN, PUBLIC_BASE_URL and API_PUBLIC_URL in
-# .env, then run:
+# For HTTPS locally, set POLL_DOMAIN and PUBLIC_BASE_URL in .env, then run:
 #
 #   docker compose --profile tls up -d --build
 #
-# The database lives in the `polls-data` volume. Back it up (see
-# docs/OPERATIONS.md) before upgrading the api image.
+# Production on AWS EC2 uses docker-compose.prod.yml instead.
 
 name: the-polls
 
 services:
-  api:
+  app:
     build:
       context: .
-      dockerfile: server/Dockerfile
+      dockerfile: Dockerfile
+    image: the-polls:local
     restart: unless-stopped
     env_file: .env
     environment:
@@ -27,38 +26,18 @@ services:
     volumes:
       - polls-data:/data
     ports:
-      # Localhost only. Caddy reaches the API over the compose network; this
-      # mapping exists so operators can hit /api/health from the host.
       - "127.0.0.1:8080:8080"
-
-  web:
-    build:
-      context: ./web
-      args:
-        API_PROXY_TARGET: http://api:8080
-        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://127.0.0.1:3000}
-    restart: unless-stopped
-    environment:
-      PORT: "3000"
-      HOSTNAME: 0.0.0.0
-      API_SERVER_BASE: http://api:8080/api
-    depends_on:
-      api:
-        condition: service_healthy
-    ports:
-      - "127.0.0.1:3000:3000"
 
   caddy:
     image: caddy:2-alpine
     profiles: ["tls"]
     restart: unless-stopped
     depends_on:
-      - api
-      - web
+      app:
+        condition: service_healthy
     environment:
       POLL_DOMAIN: ${POLL_DOMAIN:?set POLL_DOMAIN in .env}
-      API_UPSTREAM: api:8080
-      WEB_UPSTREAM: web:3000
+      APP_UPSTREAM: app:8080
     ports:
       - "80:80"
       - "443:443"

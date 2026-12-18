@@ -8,7 +8,11 @@ use sqlx::SqlitePool;
 
 use crate::error::StoreError;
 
-pub async fn load_tally(pool: &SqlitePool, election_id: i64, title: &str) -> Result<Tally, StoreError> {
+pub async fn load_tally(
+    pool: &SqlitePool,
+    election_id: i64,
+    title: &str,
+) -> Result<Tally, StoreError> {
     let archived: Vec<(String, String, i64)> = sqlx::query_as(
         "SELECT party, candidate_label, total FROM tally_archives WHERE election_id=? ORDER BY total DESC, party",
     )
@@ -17,16 +21,27 @@ pub async fn load_tally(pool: &SqlitePool, election_id: i64, title: &str) -> Res
     .await?;
 
     if !archived.is_empty() {
-        let updated_at: Option<i64> = sqlx::query_scalar("SELECT MAX(archived_at) FROM tally_archives WHERE election_id=?")
-            .bind(election_id)
-            .fetch_one(pool)
-            .await?;
+        let updated_at: Option<i64> =
+            sqlx::query_scalar("SELECT MAX(archived_at) FROM tally_archives WHERE election_id=?")
+                .bind(election_id)
+                .fetch_one(pool)
+                .await?;
         let results: Vec<TallyRow> = archived
             .into_iter()
-            .map(|(party, name, total)| TallyRow { party, name, running_mate: None, total })
+            .map(|(party, name, total)| TallyRow {
+                party,
+                name,
+                running_mate: None,
+                total,
+            })
             .collect();
         let total_counted = results.iter().map(|r| r.total).sum();
-        return Ok(Tally { election: title.to_owned(), total_counted, updated_at, results });
+        return Ok(Tally {
+            election: title.to_owned(),
+            total_counted,
+            updated_at,
+            results,
+        });
     }
 
     let rows: Vec<(String, String, Option<String>, i64)> = sqlx::query_as(
@@ -45,10 +60,20 @@ pub async fn load_tally(pool: &SqlitePool, election_id: i64, title: &str) -> Res
     .await?;
     let results: Vec<TallyRow> = rows
         .into_iter()
-        .map(|(party, name, running_mate, total)| TallyRow { party, name, running_mate, total })
+        .map(|(party, name, running_mate, total)| TallyRow {
+            party,
+            name,
+            running_mate,
+            total,
+        })
         .collect();
     let total_counted = results.iter().map(|r| r.total).sum();
-    Ok(Tally { election: title.to_owned(), total_counted, updated_at, results })
+    Ok(Tally {
+        election: title.to_owned(),
+        total_counted,
+        updated_at,
+        results,
+    })
 }
 
 /// Every election's tally keyed by slug in one pass (4 queries total rather
@@ -68,7 +93,12 @@ pub async fn list_tallies(pool: &SqlitePool) -> Result<Vec<(String, Tally)>, Sto
     .await?;
     let mut live: HashMap<i64, Vec<TallyRow>> = HashMap::new();
     for (election_id, party, name, running_mate, total) in live_rows {
-        live.entry(election_id).or_default().push(TallyRow { party, name, running_mate, total });
+        live.entry(election_id).or_default().push(TallyRow {
+            party,
+            name,
+            running_mate,
+            total,
+        });
     }
 
     let archive_rows: Vec<(i64, String, String, i64)> = sqlx::query_as(
@@ -78,10 +108,12 @@ pub async fn list_tallies(pool: &SqlitePool) -> Result<Vec<(String, Tally)>, Sto
     .await?;
     let mut archived: HashMap<i64, Vec<TallyRow>> = HashMap::new();
     for (election_id, party, name, total) in archive_rows {
-        archived
-            .entry(election_id)
-            .or_default()
-            .push(TallyRow { party, name, running_mate: None, total });
+        archived.entry(election_id).or_default().push(TallyRow {
+            party,
+            name,
+            running_mate: None,
+            total,
+        });
     }
 
     let live_updated: Vec<(i64, Option<i64>)> = sqlx::query_as(
@@ -109,7 +141,15 @@ pub async fn list_tallies(pool: &SqlitePool) -> Result<Vec<(String, Tally)>, Sto
             (rows, updated)
         };
         let total_counted = results.iter().map(|r| r.total).sum();
-        out.push((slug, Tally { election: title, total_counted, updated_at, results }));
+        out.push((
+            slug,
+            Tally {
+                election: title,
+                total_counted,
+                updated_at,
+                results,
+            },
+        ));
     }
     Ok(out)
 }

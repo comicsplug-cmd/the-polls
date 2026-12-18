@@ -32,13 +32,21 @@ mod tests {
     use super::*;
 
     fn row(party: &str, total: i64) -> TallyRow {
-        TallyRow { party: party.into(), name: party.into(), running_mate: None, total }
+        TallyRow {
+            party: party.into(),
+            name: party.into(),
+            running_mate: None,
+            total,
+        }
     }
 
     #[test]
     fn sorts_by_count_then_party() {
         let sorted = sort_tally(&[row("ZZ", 4), row("AA", 4), row("MM", 9), row("BB", 4)]);
-        assert_eq!(sorted.iter().map(|r| r.party.as_str()).collect::<Vec<_>>(), vec!["MM", "AA", "BB", "ZZ"]);
+        assert_eq!(
+            sorted.iter().map(|r| r.party.as_str()).collect::<Vec<_>>(),
+            vec!["MM", "AA", "BB", "ZZ"]
+        );
     }
 
     #[test]

@@ -23,23 +23,45 @@ pub struct CallbackQuery {
 pub async fn webhook(State(state): State<WebState>, headers: HeaderMap, body: Bytes) -> Response {
     let app = &state.app;
     let Some(secret) = app.config.paystack_secret.as_deref() else {
-        return api_error(StatusCode::SERVICE_UNAVAILABLE, "not_configured", "Webhook verification is not configured");
+        return api_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "not_configured",
+            "Webhook verification is not configured",
+        );
     };
     let Some(signature) = header_str(&headers, "x-paystack-signature") else {
-        return api_error(StatusCode::UNAUTHORIZED, "invalid_signature", "Invalid webhook signature");
+        return api_error(
+            StatusCode::UNAUTHORIZED,
+            "invalid_signature",
+            "Invalid webhook signature",
+        );
     };
     if !verify_hmac512(secret, &body, signature) {
-        return api_error(StatusCode::UNAUTHORIZED, "invalid_signature", "Invalid webhook signature");
+        return api_error(
+            StatusCode::UNAUTHORIZED,
+            "invalid_signature",
+            "Invalid webhook signature",
+        );
     }
     let value: serde_json::Value = match serde_json::from_slice(&body) {
         Ok(value) => value,
-        Err(_) => return api_error(StatusCode::BAD_REQUEST, "invalid_json", "Invalid webhook body"),
+        Err(_) => {
+            return api_error(
+                StatusCode::BAD_REQUEST,
+                "invalid_json",
+                "Invalid webhook body",
+            );
+        }
     };
     match webhook::handle_event(app, &value, now_unix()).await {
         Ok(()) => api_json(StatusCode::OK, json!({ "ok": true })),
         Err(error) => {
             tracing::error!(%error, "webhook processing failed");
-            api_error(StatusCode::INTERNAL_SERVER_ERROR, "webhook_failed", "Payment event could not be processed")
+            api_error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "webhook_failed",
+                "Payment event could not be processed",
+            )
         }
     }
 }
@@ -63,7 +85,8 @@ pub async fn callback(
         Metrics::inc(&app.metrics.rate_limited);
         return html_rate_limited(&state, limited.retry_after);
     }
-    let receipt_id = match polls_store::ballots::receipt_id_for_reference(&app.db, &reference).await {
+    let receipt_id = match polls_store::ballots::receipt_id_for_reference(&app.db, &reference).await
+    {
         Ok(Some(receipt_id)) => receipt_id,
         Ok(None) => return redirect("/find"),
         Err(error) => return internal_error(&state, error),

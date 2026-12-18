@@ -14,119 +14,57 @@ permissions:
   contents: read
 
 jobs:
-  api:
-    name: API (Rust)
+  rust:
+    name: Rust workspace
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: server
     steps:
       - uses: actions/checkout@v4
 
       # Pinned so a new Clippy release cannot turn an unrelated PR red.
-      - uses: dtolnay/rust-toolchain@1.99.1
+      - uses: dtolnay/rust-toolchain@1.94.0
         with:
           components: clippy, rustfmt
 
       - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: server
 
       - name: Format
         run: cargo fmt --all --check
 
       - name: Lint
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Test
-        run: cargo test --all-targets
+        run: cargo test --workspace
 
-      # The API embeds data/seed/elections.json at compile time and the web app
-      # imports an identical copy for its offline fallback. Nothing generated the
-      # two, so they could drift silently — this fails the build if they do.
-      - name: Seed files match
-        working-directory: .
-        run: cmp data/seed/elections.json web/src/shared/data/elections.json
+      - name: Build single binary
+        run: cargo build --release --locked -p polls-web
 
-      # The API rejects a checkout whose terms version is stale, and the web app
-      # carries its own copy of the same string for the offline preview. Nothing
-      # generated the two, so a bump on one side alone would silently make every
-      # preview checkout fail with "Accept the current terms".
-      - name: Terms version matches
-        working-directory: .
-        run: |
-          api_version=$(grep -oP 'TERMS_VERSION: &str = "\K[^"]+' server/src/models.rs)
-          web_version=$(grep -oP 'PREVIEW_TERMS_VERSION = "\K[^"]+' web/src/shared/api.ts)
-          echo "api=${api_version} web=${web_version}"
-          test -n "$api_version"
-          test "$api_version" = "$web_version"
-
-      - name: Audit dependencies
-        uses: taiki-e/install-action@v2
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.94.0
+      - uses: taiki-e/install-action@v2
         with:
           tool: cargo-audit
-
       - name: Cargo audit
         run: cargo audit
 
-  web:
-    name: Web (Next.js)
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: web
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-
-      - name: Install
-        run: npm ci
-
-      - name: Lint
-        run: npm run lint
-
-      # Four vitest suites (51 tests) existed but nothing ran them.
-      - name: Test
-        run: npm test
-
-      - name: Audit production dependencies
-        run: npm audit --omit=dev --audit-level=high
-
-      - name: Build
-        run: npm run build
-        env:
-          NEXT_TELEMETRY_DISABLED: "1"
-
   docker:
-    name: Docker images build
-    # Pull requests only run the fast checks; main builds both images so a
-    # broken Dockerfile is caught before a release tag.
+    name: Docker image builds
+    # Pull requests run the fast checks; main builds the image so a broken
+    # Dockerfile is caught before a release.
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: docker/setup-buildx-action@v3
-
-      - name: API image
+      - name: Build image
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: server/Dockerfile
+          file: Dockerfile
           push: false
-          cache-from: type=gha,scope=api
-          cache-to: type=gha,mode=max,scope=api
-
-      - name: Web image
-        uses: docker/build-push-action@v6
-        with:
-          context: web
-          file: web/Dockerfile
-          push: false
-          cache-from: type=gha,scope=web
-          cache-to: type=gha,mode=max,scope=web
+          cache-from: type=gha,scope=app
+          cache-to: type=gha,mode=max,scope=app

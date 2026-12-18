@@ -1,20 +1,12 @@
 .env
 .env.*
 !.env.example
-/server/.env
-/server/target/
-/server/data/
-/web/node_modules/
-/web/.next/
-/.next-old-*/
-/web/out/
-/web/.env.local
-/web/.fast/
-*.tsbuildinfo
 /backups/
+/data/*.sqlite
+/data/*.sqlite-shm
+/data/*.sqlite-wal
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
-
 
 /target/

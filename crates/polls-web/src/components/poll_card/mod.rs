@@ -26,7 +26,7 @@ pub fn render(data: &PollCardData<'_>) -> Html {
         article class={"poll-card" @if data.index == 0 { " poll-card-main" }} {
             div class="poll-card-top" {
                 span class="record-number" { (logic::record_number(data.index)) }
-                span class=(pill) { span class="status-dot"; (label) }
+                span class=(pill) { span class="status-dot" {} (label) }
             }
             p class="poll-region" {
                 (election.region.to_uppercase()) " · ELECTION " (format_calendar_date(&election.election_date).to_uppercase())

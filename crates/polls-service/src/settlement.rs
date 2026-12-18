@@ -45,17 +45,40 @@ pub async fn settle_reference(
         return Ok(SettlementResult::NoChange);
     }
 
-    let tx = match paystack::verify_transaction(&app.http, &effective.paystack_api_base, secret, reference).await {
+    let tx = match paystack::verify_transaction(
+        &app.http,
+        &effective.paystack_api_base,
+        secret,
+        reference,
+    )
+    .await
+    {
         Ok(tx) => tx,
         Err(error) => {
             tracing::warn!(%error, "provider verification failed; releasing claim");
-            let _ = ballots::release_verify_claim(&app.db, record.ballot_id, &claim_id, BallotStatus::Pending).await;
-            return Err(ServiceError::PaymentProvider("Could not verify the payment with the provider".into()));
+            let _ = ballots::release_verify_claim(
+                &app.db,
+                record.ballot_id,
+                &claim_id,
+                BallotStatus::Pending,
+            )
+            .await;
+            return Err(ServiceError::PaymentProvider(
+                "Could not verify the payment with the provider".into(),
+            ));
         }
     };
     if tx.reference != reference {
-        let _ = ballots::release_verify_claim(&app.db, record.ballot_id, &claim_id, BallotStatus::Pending).await;
-        return Err(ServiceError::PaymentProvider("Provider returned a different payment reference".into()));
+        let _ = ballots::release_verify_claim(
+            &app.db,
+            record.ballot_id,
+            &claim_id,
+            BallotStatus::Pending,
+        )
+        .await;
+        return Err(ServiceError::PaymentProvider(
+            "Provider returned a different payment reference".into(),
+        ));
     }
 
     let paid_success = tx.status.eq_ignore_ascii_case("success");
@@ -66,14 +89,28 @@ pub async fn settle_reference(
         } else {
             // Non-terminal provider status (pending/ongoing/queued): release
             // the claim so reconciliation can retry or expire the checkout.
-            ballots::release_verify_claim(&app.db, record.ballot_id, &claim_id, BallotStatus::Pending).await?;
+            ballots::release_verify_claim(
+                &app.db,
+                record.ballot_id,
+                &claim_id,
+                BallotStatus::Pending,
+            )
+            .await?;
         }
         return Ok(SettlementResult::NoChange);
     }
 
     let Some(election) = elections::get_election_by_id(&app.db, record.election_id).await? else {
-        let _ = ballots::release_verify_claim(&app.db, record.ballot_id, &claim_id, BallotStatus::Pending).await;
-        return Err(ServiceError::Internal("Poll record missing for payment".into()));
+        let _ = ballots::release_verify_claim(
+            &app.db,
+            record.ballot_id,
+            &claim_id,
+            BallotStatus::Pending,
+        )
+        .await;
+        return Err(ServiceError::Internal(
+            "Poll record missing for payment".into(),
+        ));
     };
 
     let actual_amount = tx.amount;
@@ -87,7 +124,8 @@ pub async fn settle_reference(
         (record.channel, tx_channel.as_str()),
         (Channel::Card, "card") | (Channel::Transfer, "bank" | "bank_transfer")
     );
-    let amount_ok = actual_amount >= record.base_amount_kobo && actual_amount >= record.requested_amount_kobo;
+    let amount_ok =
+        actual_amount >= record.base_amount_kobo && actual_amount >= record.requested_amount_kobo;
     let paid_at_unix = tx.paid_at.as_deref().and_then(parse_rfc3339);
     // Demo mode only bypasses timing when a test key is configured; a console
     // toggle can never disable the cutoff for a live payment.
@@ -107,10 +145,9 @@ pub async fn settle_reference(
             .as_ref()
             .and_then(|auth| auth.signature.as_ref())
             .and_then(|signature| {
-                effective
-                    .card_fingerprint_hmac_key
-                    .as_deref()
-                    .map(|key| hmac256_hex(key, &format!("card:{}:{}", record.election_id, signature)))
+                effective.card_fingerprint_hmac_key.as_deref().map(|key| {
+                    hmac256_hex(key, &format!("card:{}:{}", record.election_id, signature))
+                })
             })
     } else {
         None
@@ -121,10 +158,14 @@ pub async fn settle_reference(
         None
     };
     let vote_code = if base_ok {
-        effective
-            .vote_code_hmac_key
-            .as_deref()
-            .map(|key| vote_code_for(key, record.election_id, election.close_at, &tx.id.to_string()))
+        effective.vote_code_hmac_key.as_deref().map(|key| {
+            vote_code_for(
+                key,
+                record.election_id,
+                election.close_at,
+                &tx.id.to_string(),
+            )
+        })
     } else {
         None
     };
@@ -157,7 +198,13 @@ pub async fn settle_reference(
             Ok(SettlementResult::RefundRequired)
         }
         ApplySettlement::DuplicateEvent => {
-            let _ = ballots::release_verify_claim(&app.db, record.ballot_id, &claim_id, BallotStatus::Pending).await;
+            let _ = ballots::release_verify_claim(
+                &app.db,
+                record.ballot_id,
+                &claim_id,
+                BallotStatus::Pending,
+            )
+            .await;
             Ok(SettlementResult::DuplicateEvent)
         }
         ApplySettlement::ClaimLost => Ok(SettlementResult::NoChange),

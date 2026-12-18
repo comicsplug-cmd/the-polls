@@ -29,7 +29,9 @@ pub fn parse_date_wat(value: &str) -> Option<i64> {
 
 fn wat(ts: i64) -> Option<DateTime<FixedOffset>> {
     let offset = FixedOffset::east_opt(WAT_OFFSET_SECONDS)?;
-    Utc.timestamp_opt(ts, 0).single().map(|dt| dt.with_timezone(&offset))
+    Utc.timestamp_opt(ts, 0)
+        .single()
+        .map(|dt| dt.with_timezone(&offset))
 }
 
 /// "4 January 2027"
@@ -81,7 +83,10 @@ mod tests {
 
     #[test]
     fn parses_rfc3339_with_offset() {
-        assert_eq!(parse_rfc3339("2026-12-26T00:00:00+01:00"), Some(1_798_239_600));
+        assert_eq!(
+            parse_rfc3339("2026-12-26T00:00:00+01:00"),
+            Some(1_798_239_600)
+        );
         assert_eq!(parse_rfc3339("not a date"), None);
     }
 

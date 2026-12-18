@@ -31,8 +31,14 @@ pub struct TransferInstructions {
 
 #[derive(Debug, Clone)]
 pub enum VoteInitOutcome {
-    CardRedirect { receipt_id: String, url: String },
-    Transfer { receipt_id: String, instructions: TransferInstructions },
+    CardRedirect {
+        receipt_id: String,
+        url: String,
+    },
+    Transfer {
+        receipt_id: String,
+        instructions: TransferInstructions,
+    },
 }
 
 pub async fn init_vote(
@@ -55,7 +61,9 @@ pub async fn init_vote(
         .as_deref()
         .ok_or_else(|| ServiceError::Config("Checkout is not configured".into()))?;
     if !input.accepted_terms || input.terms_version != DEFAULT_TERMS_VERSION {
-        return Err(ServiceError::Validation("Accept the current terms before continuing".into()));
+        return Err(ServiceError::Validation(
+            "Accept the current terms before continuing".into(),
+        ));
     }
     validate_location(input.country_code.as_deref(), input.state_code.as_deref())
         .map_err(|msg| ServiceError::Validation(msg.to_owned()))?;
@@ -64,7 +72,9 @@ pub async fn init_vote(
         .await?
         .ok_or_else(|| ServiceError::NotFound("Poll not found".into()))?;
     if poll_state(&election, &effective, now) != PollState::Open {
-        return Err(ServiceError::Conflict("This poll is not accepting ballots".into()));
+        return Err(ServiceError::Conflict(
+            "This poll is not accepting ballots".into(),
+        ));
     }
     let party = input.candidate_party.trim().to_uppercase();
     let candidate_id = elections::find_candidate_id(&app.db, election.id, &party)
@@ -163,7 +173,10 @@ pub async fn init_vote(
 
     match input.channel {
         Channel::Card => {
-            let Some(url) = data.authorization_url.filter(|url| url.starts_with("https://checkout.paystack.com/")) else {
+            let Some(url) = data
+                .authorization_url
+                .filter(|url| url.starts_with("https://checkout.paystack.com/"))
+            else {
                 let _ = ballots::mark_checkout_abandoned(&app.db, ballot_id).await;
                 return Err(ServiceError::PaymentProvider(
                     "Payment provider returned an invalid checkout URL".into(),

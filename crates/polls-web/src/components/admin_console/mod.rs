@@ -381,7 +381,7 @@ fn audit_section(data: &DashboardData<'_>) -> Html {
             @if data.audit.is_empty() {
                 p class="empty-note" { "No audit entries yet." }
             } @else {
-                div class="table-wrap" {
+                div class="table-wrap" role="region" aria-label="Operator actions audit trail" tabindex="0" {
                     table class="data-table admin-audit-table" {
                         thead {
                             tr {

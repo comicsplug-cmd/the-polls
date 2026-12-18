@@ -13,20 +13,33 @@ pub struct ElectionWithTally {
 }
 
 pub fn empty_tally(election: &Election) -> Tally {
-    Tally { election: election.title.clone(), total_counted: 0, updated_at: None, results: Vec::new() }
+    Tally {
+        election: election.title.clone(),
+        total_counted: 0,
+        updated_at: None,
+        results: Vec::new(),
+    }
 }
 
 pub async fn load_all(app: &App) -> Result<(Config, i64, Vec<ElectionWithTally>), StoreError> {
     let effective = app.effective_config().await;
     let now = now_unix();
     let rows = elections::list_elections(&app.db).await?;
-    let tally_rows: HashMap<String, Tally> = tallies::list_tallies(&app.db).await?.into_iter().collect();
+    let tally_rows: HashMap<String, Tally> =
+        tallies::list_tallies(&app.db).await?.into_iter().collect();
     let items = rows
         .into_iter()
         .map(|election| {
             let state = poll_state(&election, &effective, now);
-            let tally = tally_rows.get(&election.slug).cloned().unwrap_or_else(|| empty_tally(&election));
-            ElectionWithTally { election, tally, state }
+            let tally = tally_rows
+                .get(&election.slug)
+                .cloned()
+                .unwrap_or_else(|| empty_tally(&election));
+            ElectionWithTally {
+                election,
+                tally,
+                state,
+            }
         })
         .collect();
     Ok((effective, now, items))

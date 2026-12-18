@@ -2,7 +2,7 @@
 
 use polls_core::domain::{PublicStatus, RosterStatus, Tally};
 use polls_core::money::format_naira;
-use polls_core::tally::{sort_tally, share_percent};
+use polls_core::tally::{share_percent, sort_tally};
 
 pub const SHARE_WATERMARK: &str = "THE POLLS · NOT INEC · A public mock poll";
 
@@ -50,12 +50,20 @@ pub fn receipt_status_title(status: PublicStatus) -> &'static str {
 
 pub fn receipt_status_text(status: PublicStatus) -> &'static str {
     match status {
-        PublicStatus::PaymentPending => "We are waiting for Paystack to confirm your payment. This page updates automatically.",
+        PublicStatus::PaymentPending => {
+            "We are waiting for Paystack to confirm your payment. This page updates automatically."
+        }
         PublicStatus::Counted => "Your verified ballot is included in the live tally.",
-        PublicStatus::RefundInProgress => "This payment could not be counted. A full refund request has been sent to Paystack.",
+        PublicStatus::RefundInProgress => {
+            "This payment could not be counted. A full refund request has been sent to Paystack."
+        }
         PublicStatus::Refunded => "Paystack has confirmed that the refund was processed.",
-        PublicStatus::RefundNeedsAttention => "The refund request needs follow-up with Paystack. The support team has been alerted.",
-        PublicStatus::NotCounted => "This receipt is not counted. If a payment was completed, a refund request will be tracked here.",
+        PublicStatus::RefundNeedsAttention => {
+            "The refund request needs follow-up with Paystack. The support team has been alerted."
+        }
+        PublicStatus::NotCounted => {
+            "This receipt is not counted. If a payment was completed, a refund request will be tracked here."
+        }
     }
 }
 
@@ -67,11 +75,18 @@ pub fn share_text(tally: &Tally, url: &str) -> String {
     if tally.total_counted <= 0 {
         lines.push("No ballots counted yet.".into());
     } else {
-        let noun = if tally.total_counted == 1 { "ballot" } else { "ballots" };
+        let noun = if tally.total_counted == 1 {
+            "ballot"
+        } else {
+            "ballots"
+        };
         lines.push(format!("{} {noun} counted", tally.total_counted));
         for row in sorted.iter().take(3) {
             let percent = share_percent(row.total, tally.total_counted);
-            lines.push(format!("{} · {} — {} ({}%)", row.party, row.name, row.total, percent));
+            lines.push(format!(
+                "{} · {} — {} ({}%)",
+                row.party, row.name, row.total, percent
+            ));
         }
         if sorted.len() > 3 {
             lines.push(format!("+{} more on the site", sorted.len() - 3));
@@ -96,10 +111,30 @@ mod tests {
             total_counted: 20,
             updated_at: None,
             results: vec![
-                TallyRow { party: "APC".into(), name: "A".into(), running_mate: None, total: 9 },
-                TallyRow { party: "PDP".into(), name: "B".into(), running_mate: None, total: 5 },
-                TallyRow { party: "LP".into(), name: "C".into(), running_mate: None, total: 4 },
-                TallyRow { party: "ADC".into(), name: "D".into(), running_mate: None, total: 2 },
+                TallyRow {
+                    party: "APC".into(),
+                    name: "A".into(),
+                    running_mate: None,
+                    total: 9,
+                },
+                TallyRow {
+                    party: "PDP".into(),
+                    name: "B".into(),
+                    running_mate: None,
+                    total: 5,
+                },
+                TallyRow {
+                    party: "LP".into(),
+                    name: "C".into(),
+                    running_mate: None,
+                    total: 4,
+                },
+                TallyRow {
+                    party: "ADC".into(),
+                    name: "D".into(),
+                    running_mate: None,
+                    total: 2,
+                },
             ],
         }
     }
@@ -126,7 +161,10 @@ mod tests {
 
     #[test]
     fn human_status_formats_snake_case() {
-        assert_eq!(human_status("refund_needs_attention"), "Refund needs attention");
+        assert_eq!(
+            human_status("refund_needs_attention"),
+            "Refund needs attention"
+        );
         assert_eq!(human_status(""), "Checking");
     }
 }

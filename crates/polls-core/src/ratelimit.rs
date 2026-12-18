@@ -42,11 +42,31 @@ impl Namespace {
 
     pub const fn policy(self) -> Policy {
         match self {
-            Self::VoteInit => Policy { max_hits: 12, window: Duration::from_secs(300), max_keys: 20_000 },
-            Self::AdminLogin => Policy { max_hits: 5, window: Duration::from_secs(600), max_keys: 10_000 },
-            Self::CallbackIp => Policy { max_hits: 120, window: Duration::from_secs(60), max_keys: 20_000 },
-            Self::CallbackReference => Policy { max_hits: 10, window: Duration::from_secs(60), max_keys: 10_000 },
-            Self::ReceiptLookup => Policy { max_hits: 120, window: Duration::from_secs(60), max_keys: 20_000 },
+            Self::VoteInit => Policy {
+                max_hits: 12,
+                window: Duration::from_secs(300),
+                max_keys: 20_000,
+            },
+            Self::AdminLogin => Policy {
+                max_hits: 5,
+                window: Duration::from_secs(600),
+                max_keys: 10_000,
+            },
+            Self::CallbackIp => Policy {
+                max_hits: 120,
+                window: Duration::from_secs(60),
+                max_keys: 20_000,
+            },
+            Self::CallbackReference => Policy {
+                max_hits: 10,
+                window: Duration::from_secs(60),
+                max_keys: 10_000,
+            },
+            Self::ReceiptLookup => Policy {
+                max_hits: 120,
+                window: Duration::from_secs(60),
+                max_keys: 20_000,
+            },
         }
     }
 }
@@ -74,12 +94,19 @@ impl Default for RateLimiter {
 
 impl RateLimiter {
     pub fn new() -> Self {
-        Self { namespaces: Mutex::new(HashMap::new()) }
+        Self {
+            namespaces: Mutex::new(HashMap::new()),
+        }
     }
 
     /// Check and record one hit at `now`. Returns Err with the retry delay when
     /// the key is over its limit or the namespace key table is full.
-    pub fn check_at(&self, namespace: Namespace, key: &str, now: Instant) -> Result<(), RateLimited> {
+    pub fn check_at(
+        &self,
+        namespace: Namespace,
+        key: &str,
+        now: Instant,
+    ) -> Result<(), RateLimited> {
         let policy = namespace.policy();
         let mut guard = match self.namespaces.lock() {
             Ok(g) => g,
@@ -109,7 +136,9 @@ impl RateLimiter {
                 !hits.is_empty()
             });
             if state.buckets.len() >= policy.max_keys {
-                return Err(RateLimited { retry_after: policy.window });
+                return Err(RateLimited {
+                    retry_after: policy.window,
+                });
             }
         }
         let mut hits = VecDeque::with_capacity(1);
@@ -142,9 +171,23 @@ mod tests {
         let limiter = RateLimiter::new();
         let start = Instant::now();
         for i in 0..5 {
-            assert!(limiter.check_at(Namespace::AdminLogin, "1.2.3.4", start + Duration::from_secs(i)).is_ok());
+            assert!(
+                limiter
+                    .check_at(
+                        Namespace::AdminLogin,
+                        "1.2.3.4",
+                        start + Duration::from_secs(i)
+                    )
+                    .is_ok()
+            );
         }
-        let denied = limiter.check_at(Namespace::AdminLogin, "1.2.3.4", start + Duration::from_secs(10)).unwrap_err();
+        let denied = limiter
+            .check_at(
+                Namespace::AdminLogin,
+                "1.2.3.4",
+                start + Duration::from_secs(10),
+            )
+            .unwrap_err();
         assert!(denied.retry_after <= Duration::from_secs(600));
         assert!(denied.retry_after > Duration::from_secs(500));
     }
@@ -156,8 +199,24 @@ mod tests {
         for _ in 0..5 {
             assert!(limiter.check_at(Namespace::AdminLogin, "ip", start).is_ok());
         }
-        assert!(limiter.check_at(Namespace::AdminLogin, "ip", start + Duration::from_secs(599)).is_err());
-        assert!(limiter.check_at(Namespace::AdminLogin, "ip", start + Duration::from_secs(600)).is_ok());
+        assert!(
+            limiter
+                .check_at(
+                    Namespace::AdminLogin,
+                    "ip",
+                    start + Duration::from_secs(599)
+                )
+                .is_err()
+        );
+        assert!(
+            limiter
+                .check_at(
+                    Namespace::AdminLogin,
+                    "ip",
+                    start + Duration::from_secs(600)
+                )
+                .is_ok()
+        );
     }
 
     #[test]
@@ -166,13 +225,33 @@ mod tests {
         let start = Instant::now();
         // Exhaust one callback reference bucket.
         for _ in 0..10 {
-            assert!(limiter.check_at(Namespace::CallbackReference, "ref-1", start).is_ok());
+            assert!(
+                limiter
+                    .check_at(Namespace::CallbackReference, "ref-1", start)
+                    .is_ok()
+            );
         }
-        assert!(limiter.check_at(Namespace::CallbackReference, "ref-1", start).is_err());
+        assert!(
+            limiter
+                .check_at(Namespace::CallbackReference, "ref-1", start)
+                .is_err()
+        );
         // Other callback references, admin login and vote init still work.
-        assert!(limiter.check_at(Namespace::CallbackReference, "ref-2", start).is_ok());
-        assert!(limiter.check_at(Namespace::AdminLogin, "5.6.7.8", start).is_ok());
-        assert!(limiter.check_at(Namespace::VoteInit, "5.6.7.8", start).is_ok());
+        assert!(
+            limiter
+                .check_at(Namespace::CallbackReference, "ref-2", start)
+                .is_ok()
+        );
+        assert!(
+            limiter
+                .check_at(Namespace::AdminLogin, "5.6.7.8", start)
+                .is_ok()
+        );
+        assert!(
+            limiter
+                .check_at(Namespace::VoteInit, "5.6.7.8", start)
+                .is_ok()
+        );
     }
 
     #[test]
@@ -181,11 +260,27 @@ mod tests {
         let start = Instant::now();
         // Fill an admin-login bucket at t=0 (10 minute window).
         for _ in 0..5 {
-            assert!(limiter.check_at(Namespace::AdminLogin, "admin-ip", start).is_ok());
+            assert!(
+                limiter
+                    .check_at(Namespace::AdminLogin, "admin-ip", start)
+                    .is_ok()
+            );
         }
         // A callback call at t=61s has a 60s window; it must not prune the
         // admin-login bucket, which is still inside its 10 minute window.
-        let _ = limiter.check_at(Namespace::CallbackReference, "ref", start + Duration::from_secs(61));
-        assert!(limiter.check_at(Namespace::AdminLogin, "admin-ip", start + Duration::from_secs(61)).is_err());
+        let _ = limiter.check_at(
+            Namespace::CallbackReference,
+            "ref",
+            start + Duration::from_secs(61),
+        );
+        assert!(
+            limiter
+                .check_at(
+                    Namespace::AdminLogin,
+                    "admin-ip",
+                    start + Duration::from_secs(61)
+                )
+                .is_err()
+        );
     }
 }

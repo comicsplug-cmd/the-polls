@@ -1,8 +1,9 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
-  The Polls — AWS hosting baseline. Runs the Next.js web app and the Axum API as
-  two ECS Fargate services behind one Application Load Balancer, with the SQLite
-  database on a shared Amazon EFS volume and images stored in ECR.
+  The Polls — single safe-Rust binary on one EC2 instance behind an Elastic IP,
+  with a persistent encrypted EBS data volume for SQLite, SSM Session Manager
+  access (no SSH port), and a private versioned S3 bucket for encrypted-at-rest
+  database backups.
 
 Parameters:
   ProjectName:
@@ -11,86 +12,54 @@ Parameters:
     AllowedPattern: "^[a-z0-9-]{2,24}$"
     Description: Short lowercase name used for resource names and tags.
 
+  InstanceType:
+    Type: String
+    Default: t3.small
+    AllowedValues:
+      - t3.small
+      - t3.medium
+      - t3.large
+      - m6i.large
+    Description: >-
+      t3.small (2 GB RAM) is enough to run the binary; the host adds 2 GB swap
+      so a local release build (Docker) fits.
+
+  DataVolumeSizeGiB:
+    Type: Number
+    Default: 20
+    MinValue: 10
+    MaxValue: 500
+    Description: Size of the encrypted gp3 EBS volume mounted at /data.
+
+  BackupRetentionDays:
+    Type: Number
+    Default: 35
+    MinValue: 7
+    MaxValue: 365
+    Description: Days before S3 expires uploaded database backups.
+
   VpcCidr:
     Type: String
     Default: 10.42.0.0/16
     AllowedPattern: "^([0-9]{1,3}\\.){3}[0-9]{1,3}/[0-9]{1,2}$"
-    Description: CIDR for the dedicated VPC created by this stack.
 
-  DomainName:
+  SubnetCidr:
     Type: String
-    Default: ""
-    Description: >-
-      Optional public hostname (for example polls.example.com). When set together
-      with CertificateArn, the ALB serves HTTPS and redirects HTTP to it.
+    Default: 10.42.1.0/24
+    AllowedPattern: "^([0-9]{1,3}\\.){3}[0-9]{1,3}/[0-9]{1,2}$"
 
-  CertificateArn:
-    Type: String
-    Default: ""
-    Description: >-
-      Optional ACM certificate ARN covering DomainName. Must be in the same
-      region as this stack.
-
-  OpenPollsNow:
-    Type: String
-    Default: "false"
-    AllowedValues: ["true", "false"]
-    Description: >-
-      Bypass the scheduled open_at date for an early launch. close_at,
-      force-close, roster readiness, and every payment gate still apply.
-
-  ApiDesiredCount:
-    Type: Number
-    Default: 1
-    MinValue: 1
-    MaxValue: 1
-    Description: >-
-      Must stay 1. The API uses a single SQLite file on EFS, so it is not safe to
-      run more than one writer.
-
-  ApiCpu:
-    Type: String
-    Default: "512"
-    AllowedValues: ["256", "512", "1024", "2048", "4096"]
-
-  ApiMemory:
-    Type: String
-    Default: "1024"
-    AllowedValues: ["512", "1024", "2048", "3072", "4096", "8192"]
-
-  WebCpu:
-    Type: String
-    Default: "512"
-    AllowedValues: ["256", "512", "1024", "2048", "4096"]
-
-  WebMemory:
-    Type: String
-    Default: "1024"
-    AllowedValues: ["512", "1024", "2048", "3072", "4096", "8192"]
-
-  SecretArn:
-    Type: String
-    Description: >-
-      ARN of an AWS Secrets Manager secret whose JSON holds the API secrets:
-      PAYSTACK_SECRET_KEY, DEVICE_FINGERPRINT_HMAC_KEY,
-      CARD_FINGERPRINT_HMAC_KEY, ADMIN_PASSWORD_HASH, ADMIN_SESSION_HMAC_KEY.
-
-Conditions:
-  EnableTls: !And
-    - !Not [!Equals [!Ref CertificateArn, ""]]
-    - !Not [!Equals [!Ref DomainName, ""]]
-  # When TLS is on, port 80 must do nothing but redirect. The plaintext /api/*
-  # forward rule is only needed when there is no HTTPS listener to reach.
-  NoTls: !Not [!Condition EnableTls]
+  LatestAmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+    Description: Latest Amazon Linux 2023 x86_64 AMI resolved from SSM.
 
 Resources:
-  # ---------------------------------------------------------------- Network
   Vpc:
     Type: AWS::EC2::VPC
     Properties:
       CidrBlock: !Ref VpcCidr
-      EnableDnsSupport: true
       EnableDnsHostnames: true
+      EnableDnsSupport: true
       Tags:
         - Key: Name
           Value: !Sub "${ProjectName}-vpc"
@@ -102,33 +71,22 @@ Resources:
         - Key: Name
           Value: !Sub "${ProjectName}-igw"
 
-  GatewayAttachment:
+  InternetGatewayAttachment:
     Type: AWS::EC2::VPCGatewayAttachment
     Properties:
       VpcId: !Ref Vpc
       InternetGatewayId: !Ref InternetGateway
 
-  PublicSubnet1:
+  PublicSubnet:
     Type: AWS::EC2::Subnet
     Properties:
       VpcId: !Ref Vpc
+      CidrBlock: !Ref SubnetCidr
       AvailabilityZone: !Select [0, !GetAZs ""]
-      CidrBlock: !Select [0, !Cidr [!Ref VpcCidr, 4, 8]]
-      MapPublicIpOnLaunch: true
+      MapPublicIpOnLaunch: false
       Tags:
         - Key: Name
-          Value: !Sub "${ProjectName}-public-1"
-
-  PublicSubnet2:
-    Type: AWS::EC2::Subnet
-    Properties:
-      VpcId: !Ref Vpc
-      AvailabilityZone: !Select [1, !GetAZs ""]
-      CidrBlock: !Select [1, !Cidr [!Ref VpcCidr, 4, 8]]
-      MapPublicIpOnLaunch: true
-      Tags:
-        - Key: Name
-          Value: !Sub "${ProjectName}-public-2"
+          Value: !Sub "${ProjectName}-public"
 
   RouteTable:
     Type: AWS::EC2::RouteTable
@@ -136,33 +94,26 @@ Resources:
       VpcId: !Ref Vpc
       Tags:
         - Key: Name
-          Value: !Sub "${ProjectName}-public-rt"
+          Value: !Sub "${ProjectName}-public-routes"
 
-  DefaultRoute:
+  InternetRoute:
     Type: AWS::EC2::Route
-    DependsOn: GatewayAttachment
+    DependsOn: InternetGatewayAttachment
     Properties:
       RouteTableId: !Ref RouteTable
       DestinationCidrBlock: 0.0.0.0/0
       GatewayId: !Ref InternetGateway
 
-  Subnet1RouteAssociation:
+  SubnetRouteTableAssociation:
     Type: AWS::EC2::SubnetRouteTableAssociation
     Properties:
-      SubnetId: !Ref PublicSubnet1
+      SubnetId: !Ref PublicSubnet
       RouteTableId: !Ref RouteTable
 
-  Subnet2RouteAssociation:
-    Type: AWS::EC2::SubnetRouteTableAssociation
-    Properties:
-      SubnetId: !Ref PublicSubnet2
-      RouteTableId: !Ref RouteTable
-
-  # ------------------------------------------------------- Security groups
-  AlbSecurityGroup:
+  WebSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
-      GroupDescription: !Sub "${ProjectName} ALB ingress"
+      GroupDescription: The Polls public HTTP/HTTPS; administrative access is via SSM only.
       VpcId: !Ref Vpc
       SecurityGroupIngress:
         - IpProtocol: tcp
@@ -173,95 +124,60 @@ Resources:
           FromPort: 443
           ToPort: 443
           CidrIp: 0.0.0.0/0
-
-  ApiSecurityGroup:
-    Type: AWS::EC2::SecurityGroup
-    Properties:
-      GroupDescription: !Sub "${ProjectName} API tasks"
-      VpcId: !Ref Vpc
-      SecurityGroupIngress:
-        - IpProtocol: tcp
-          FromPort: 8080
-          ToPort: 8080
-          SourceSecurityGroupId: !Ref AlbSecurityGroup
-
-  WebSecurityGroup:
-    Type: AWS::EC2::SecurityGroup
-    Properties:
-      GroupDescription: !Sub "${ProjectName} web tasks"
-      VpcId: !Ref Vpc
-      SecurityGroupIngress:
-        - IpProtocol: tcp
-          FromPort: 3000
-          ToPort: 3000
-          SourceSecurityGroupId: !Ref AlbSecurityGroup
-
-  EfsSecurityGroup:
-    Type: AWS::EC2::SecurityGroup
-    Properties:
-      GroupDescription: !Sub "${ProjectName} EFS mount targets"
-      VpcId: !Ref Vpc
-      SecurityGroupIngress:
-        - IpProtocol: tcp
-          FromPort: 2049
-          ToPort: 2049
-          SourceSecurityGroupId: !Ref ApiSecurityGroup
-
-  # ------------------------------------------------------------------- EFS
-  FileSystem:
-    Type: AWS::EFS::FileSystem
-    Properties:
-      Encrypted: true
-      PerformanceMode: generalPurpose
-      ThroughputMode: bursting
-      FileSystemTags:
+      SecurityGroupEgress:
+        - IpProtocol: "-1"
+          CidrIp: 0.0.0.0/0
+      Tags:
         - Key: Name
-          Value: !Sub "${ProjectName}-data"
+          Value: !Sub "${ProjectName}-web"
 
-  MountTarget1:
-    Type: AWS::EFS::MountTarget
+  BackupBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
-      FileSystemId: !Ref FileSystem
-      SubnetId: !Ref PublicSubnet1
-      SecurityGroups:
-        - !Ref EfsSecurityGroup
+      BucketName: !Sub "${ProjectName}-backups-${AWS::AccountId}-${AWS::Region}"
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-old-backups
+            Status: Enabled
+            ExpirationInDays: !Ref BackupRetentionDays
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 7
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-backups"
 
-  MountTarget2:
-    Type: AWS::EFS::MountTarget
+  BackupBucketPolicy:
+    Type: AWS::S3::BucketPolicy
     Properties:
-      FileSystemId: !Ref FileSystem
-      SubnetId: !Ref PublicSubnet2
-      SecurityGroups:
-        - !Ref EfsSecurityGroup
+      Bucket: !Ref BackupBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt BackupBucket.Arn
+              - !Sub "${BackupBucket.Arn}/*"
+            Condition:
+              Bool:
+                "aws:SecureTransport": "false"
 
-  DataAccessPoint:
-    Type: AWS::EFS::AccessPoint
-    Properties:
-      FileSystemId: !Ref FileSystem
-      PosixUser:
-        Uid: "10001"
-        Gid: "10001"
-      RootDirectory:
-        Path: /data
-        CreationInfo:
-          OwnerUid: "10001"
-          OwnerGid: "10001"
-          Permissions: "0755"
-
-  # ECR repositories are created by .github/workflows/aws-deploy.yml before the
-  # first stack deploy so ECS never starts with an empty image. Names:
-  #   <ProjectName>/api  and  <ProjectName>/web
-
-  # ------------------------------------------------------------------- ECS
-  Cluster:
-    Type: AWS::ECS::Cluster
-    Properties:
-      ClusterName: !Ref ProjectName
-      ClusterSettings:
-        - Name: containerInsights
-          Value: enabled
-
-  ExecutionRole:
+  InstanceRole:
     Type: AWS::IAM::Role
     Properties:
       AssumeRolePolicyDocument:
@@ -269,386 +185,161 @@ Resources:
         Statement:
           - Effect: Allow
             Principal:
-              Service: ecs-tasks.amazonaws.com
+              Service: ec2.amazonaws.com
             Action: sts:AssumeRole
       ManagedPolicyArns:
-        - arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
       Policies:
-        - PolicyName: read-app-secret
+        - PolicyName: database-backups
           PolicyDocument:
             Version: "2012-10-17"
             Statement:
               - Effect: Allow
                 Action:
-                  - secretsmanager:GetSecretValue
-                Resource: !Ref SecretArn
+                  - s3:PutObject
+                  - s3:GetObject
+                  - s3:DeleteObject
+                Resource: !Sub "${BackupBucket.Arn}/*"
+              - Effect: Allow
+                Action:
+                  - s3:ListBucket
+                Resource: !GetAtt BackupBucket.Arn
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-instance-role"
 
-  ApiLogGroup:
-    Type: AWS::Logs::LogGroup
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
     Properties:
-      LogGroupName: !Sub "/ecs/${ProjectName}/api"
-      RetentionInDays: 14
+      Roles:
+        - !Ref InstanceRole
 
-  WebLogGroup:
-    Type: AWS::Logs::LogGroup
+  DataVolume:
+    Type: AWS::EC2::Volume
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
-      LogGroupName: !Sub "/ecs/${ProjectName}/web"
-      RetentionInDays: 14
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      Size: !Ref DataVolumeSizeGiB
+      VolumeType: gp3
+      Encrypted: true
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-data"
 
-  ApiTaskDefinition:
-    Type: AWS::ECS::TaskDefinition
+  Instance:
+    Type: AWS::EC2::Instance
+    DependsOn: InternetGatewayAttachment
     Properties:
-      Family: !Sub "${ProjectName}-api"
-      Cpu: !Ref ApiCpu
-      Memory: !Ref ApiMemory
-      NetworkMode: awsvpc
-      RequiresCompatibilities:
-        - FARGATE
-      RuntimePlatform:
-        CpuArchitecture: X86_64
-        OperatingSystemFamily: LINUX
-      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
-      Volumes:
-        - Name: data
-          EFSVolumeConfiguration:
-            FileSystemId: !Ref FileSystem
-            TransitEncryption: ENABLED
-            AuthorizationConfig:
-              AccessPointId: !Ref DataAccessPoint
-              IAM: DISABLED
-      ContainerDefinitions:
-        - Name: api
-          Image: !Sub "${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/${ProjectName}/api:latest"
-          Essential: true
-          PortMappings:
-            - ContainerPort: 8080
-              Protocol: tcp
-          Environment:
-            - Name: API_BIND
-              Value: "0.0.0.0:8080"
-            - Name: DATABASE_URL
-              Value: "sqlite:///data/polls.sqlite?mode=rwc"
-            - Name: COOKIE_SECURE
-              Value: !If
-                - EnableTls
-                - "true"
-                - "false"
-            - Name: PUBLIC_BASE_URL
-              Value: !If
-                - EnableTls
-                - !Sub "https://${DomainName}"
-                - !Sub "http://${LoadBalancer.DNSName}"
-            - Name: API_PUBLIC_URL
-              Value: !If
-                - EnableTls
-                - !Sub "https://${DomainName}/api"
-                - !Sub "http://${LoadBalancer.DNSName}/api"
-            - Name: PAYSTACK_API_BASE
-              Value: "https://api.paystack.co"
-            - Name: PAYSTACK_SYNTHETIC_EMAIL_DOMAIN
-              Value: "receipts.invalid"
-            - Name: PAYSTACK_FEE_PASS_THROUGH_CONFIRMED
-              Value: "false"
-            - Name: PAID_POLLING_ENABLED
-              Value: "false"
-            - Name: DEMO_MODE
-              Value: "false"
-            - Name: OPEN_POLLS_NOW
-              Value: !Ref OpenPollsNow
-            - Name: LEGAL_REVIEW_APPROVED
-              Value: "false"
-            - Name: PAYSTACK_LIVE_APPROVED
-              Value: "false"
-            - Name: ROSTER_VERIFICATION_APPROVED
-              Value: "false"
-            - Name: PAYMENT_REFUND_REHEARSALS_COMPLETE
-              Value: "false"
-            - Name: PRODUCTION_DOMAIN_CONFIGURED
-              Value: "false"
-            - Name: BACKUPS_AND_RESTORE_VERIFIED
-              Value: "false"
-            - Name: REFUND_RESERVE_READY
-              Value: "false"
-            - Name: ADMIN_CONTROLS_VERIFIED
-              Value: "false"
-          Secrets:
-            # The console username lives in the secret too, so the operator
-            # controls both halves of the sign-in without editing this template.
-            - Name: ADMIN_USERNAME
-              ValueFrom: !Sub "${SecretArn}:ADMIN_USERNAME::"
-            - Name: PAYSTACK_SECRET_KEY
-              ValueFrom: !Sub "${SecretArn}:PAYSTACK_SECRET_KEY::"
-            - Name: DEVICE_FINGERPRINT_HMAC_KEY
-              ValueFrom: !Sub "${SecretArn}:DEVICE_FINGERPRINT_HMAC_KEY::"
-            - Name: CARD_FINGERPRINT_HMAC_KEY
-              ValueFrom: !Sub "${SecretArn}:CARD_FINGERPRINT_HMAC_KEY::"
-            - Name: ADMIN_PASSWORD_HASH
-              ValueFrom: !Sub "${SecretArn}:ADMIN_PASSWORD_HASH::"
-            - Name: ADMIN_SESSION_HMAC_KEY
-              ValueFrom: !Sub "${SecretArn}:ADMIN_SESSION_HMAC_KEY::"
-          MountPoints:
-            - SourceVolume: data
-              ContainerPath: /data
-              ReadOnly: false
-          HealthCheck:
-            Command:
-              - CMD-SHELL
-              - curl -fsS http://127.0.0.1:8080/api/health/ready || exit 1
-            Interval: 30
-            Timeout: 5
-            Retries: 3
-            StartPeriod: 30
-          LogConfiguration:
-            LogDriver: awslogs
-            Options:
-              awslogs-group: !Ref ApiLogGroup
-              awslogs-region: !Ref AWS::Region
-              awslogs-stream-prefix: api
+      ImageId: !Ref LatestAmiId
+      InstanceType: !Ref InstanceType
+      SubnetId: !Ref PublicSubnet
+      SecurityGroupIds:
+        - !Ref WebSecurityGroup
+      IamInstanceProfile: !Ref InstanceProfile
+      MetadataOptions:
+        HttpTokens: required
+        HttpPutResponseHopLimit: 1
+        HttpEndpoint: enabled
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            VolumeSize: 16
+            VolumeType: gp3
+            Encrypted: true
+            DeleteOnTermination: true
+      UserData: !Base64 |
+        #!/bin/bash
+        set -euxo pipefail
 
-  WebTaskDefinition:
-    Type: AWS::ECS::TaskDefinition
-    Properties:
-      Family: !Sub "${ProjectName}-web"
-      Cpu: !Ref WebCpu
-      Memory: !Ref WebMemory
-      NetworkMode: awsvpc
-      RequiresCompatibilities:
-        - FARGATE
-      RuntimePlatform:
-        CpuArchitecture: X86_64
-        OperatingSystemFamily: LINUX
-      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
-      ContainerDefinitions:
-        - Name: web
-          Image: !Sub "${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/${ProjectName}/web:latest"
-          Essential: true
-          PortMappings:
-            - ContainerPort: 3000
-              Protocol: tcp
-          Environment:
-            - Name: NODE_ENV
-              Value: production
-            - Name: PORT
-              Value: "3000"
-            - Name: HOSTNAME
-              Value: "0.0.0.0"
-            # Server components call the API through the load balancer. Browser
-            # requests use the same ALB path rule for /api/*.
-            - Name: API_SERVER_BASE
-              Value: !If
-                - EnableTls
-                - !Sub "https://${DomainName}/api"
-                - !Sub "http://${LoadBalancer.DNSName}/api"
-          LogConfiguration:
-            LogDriver: awslogs
-            Options:
-              awslogs-group: !Ref WebLogGroup
-              awslogs-region: !Ref AWS::Region
-              awslogs-stream-prefix: web
+        # 2 GB swap so a release build in Docker fits on a 2 GB instance.
+        if ! swapon --show | grep -q '/swapfile'; then
+          fallocate -l 2G /swapfile || dd if=/dev/zero of=/swapfile bs=1M count=2048
+          chmod 600 /swapfile
+          mkswap /swapfile
+          swapon /swapfile
+          echo '/swapfile none swap sw 0 0' >> /etc/fstab
+        fi
 
-  # ------------------------------------------------------------------- ALB
-  LoadBalancer:
-    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
-    Properties:
-      Name: !Sub "${ProjectName}-alb"
-      Scheme: internet-facing
-      Type: application
-      Subnets:
-        - !Ref PublicSubnet1
-        - !Ref PublicSubnet2
-      SecurityGroups:
-        - !Ref AlbSecurityGroup
+        dnf update -y
+        dnf install -y docker git
+        dnf install -y awscli || true
+        systemctl enable --now docker
+        usermod -aG docker ec2-user || true
 
-  ApiTargetGroup:
-    Type: AWS::ElasticLoadBalancingV2::TargetGroup
-    Properties:
-      Name: !Sub "${ProjectName}-api-tg"
-      VpcId: !Ref Vpc
-      Port: 8080
-      Protocol: HTTP
-      TargetType: ip
-      HealthCheckPath: /api/health/ready
-      HealthCheckIntervalSeconds: 30
-      HealthCheckTimeoutSeconds: 5
-      HealthyThresholdCount: 2
-      UnhealthyThresholdCount: 3
-      Matcher:
-        HttpCode: "200"
-      # The service runs a single task, so a deploy has to stop the old task
-      # before it can start the new one. At the 300s default the old task sat
-      # draining for six minutes with nothing running behind it — most of the
-      # deploy's wall clock, and all of it downtime. Every endpoint here
-      # answers in milliseconds, so thirty seconds is ample cover for requests
-      # still in flight.
-      TargetGroupAttributes:
-        - Key: deregistration_delay.timeout_seconds
-          Value: "30"
+        if ! docker compose version >/dev/null 2>&1; then
+          mkdir -p /usr/local/lib/docker/cli-plugins
+          curl -fsSL https://github.com/docker/compose/releases/latest/download/docker-compose-linux-x86_64 \
+            -o /usr/local/lib/docker/cli-plugins/docker-compose
+          chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+        fi
 
-  WebTargetGroup:
-    Type: AWS::ElasticLoadBalancingV2::TargetGroup
-    Properties:
-      Name: !Sub "${ProjectName}-web-tg"
-      VpcId: !Ref Vpc
-      Port: 3000
-      Protocol: HTTP
-      TargetType: ip
-      HealthCheckPath: /
-      HealthCheckIntervalSeconds: 30
-      HealthCheckTimeoutSeconds: 5
-      HealthyThresholdCount: 2
-      UnhealthyThresholdCount: 3
-      Matcher:
-        HttpCode: "200"
-      TargetGroupAttributes:
-        - Key: deregistration_delay.timeout_seconds
-          Value: "30"
+        # Wait for the EBS data volume (Nitro exposes it as nvme1n1).
+        DEVICE=""
+        for _ in $(seq 1 60); do
+          for candidate in /dev/nvme1n1 /dev/xvdf /dev/sdf; do
+            if [ -b "$candidate" ]; then
+              DEVICE="$candidate"
+              break 2
+            fi
+          done
+          sleep 2
+        done
+        test -n "$DEVICE"
 
-  HttpListener:
-    Type: AWS::ElasticLoadBalancingV2::Listener
-    Properties:
-      LoadBalancerArn: !Ref LoadBalancer
-      Port: 80
-      Protocol: HTTP
-      DefaultActions:
-        - !If
-          - EnableTls
-          - Type: redirect
-            RedirectConfig:
-              Protocol: HTTPS
-              Port: "443"
-              StatusCode: HTTP_301
-          - Type: forward
-            TargetGroupArn: !Ref WebTargetGroup
+        mkdir -p /data
+        if ! blkid "$DEVICE" >/dev/null 2>&1; then
+          mkfs.ext4 -L polls-data "$DEVICE"
+        fi
+        UUID=$(blkid -s UUID -o value "$DEVICE")
+        grep -q "$UUID" /etc/fstab || echo "UUID=$UUID /data ext4 defaults,nofail 0 2" >> /etc/fstab
+        mount -a
 
-  HttpApiRule:
-    Type: AWS::ElasticLoadBalancingV2::ListenerRule
-    # Without this condition the rule outranks the listener's redirect action,
-    # so http://<domain>/api/* was served in plaintext even with TLS enabled.
-    Condition: NoTls
-    Properties:
-      ListenerArn: !Ref HttpListener
-      Priority: 10
-      Conditions:
-        - Field: path-pattern
-          Values:
-            - /api/*
-      Actions:
-        - Type: forward
-          TargetGroupArn: !Ref ApiTargetGroup
+        # The container runs as uid 10001; /data holds polls.sqlite and backups.
+        mkdir -p /data/backups /opt/the-polls
+        chown -R 10001:10001 /data
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-app"
 
-  HttpsListener:
-    Type: AWS::ElasticLoadBalancingV2::Listener
-    Condition: EnableTls
+  VolumeAttachment:
+    Type: AWS::EC2::VolumeAttachment
     Properties:
-      LoadBalancerArn: !Ref LoadBalancer
-      Port: 443
-      Protocol: HTTPS
-      SslPolicy: ELBSecurityPolicy-TLS13-1-2-2021-06
-      Certificates:
-        - CertificateArn: !Ref CertificateArn
-      DefaultActions:
-        - Type: forward
-          TargetGroupArn: !Ref WebTargetGroup
+      Device: /dev/sdf
+      InstanceId: !Ref Instance
+      VolumeId: !Ref DataVolume
 
-  HttpsApiRule:
-    Type: AWS::ElasticLoadBalancingV2::ListenerRule
-    Condition: EnableTls
+  ElasticIp:
+    Type: AWS::EC2::EIP
+    DependsOn: InternetGatewayAttachment
     Properties:
-      ListenerArn: !Ref HttpsListener
-      Priority: 10
-      Conditions:
-        - Field: path-pattern
-          Values:
-            - /api/*
-      Actions:
-        - Type: forward
-          TargetGroupArn: !Ref ApiTargetGroup
-
-  # --------------------------------------------------------------- Services
-  ApiService:
-    Type: AWS::ECS::Service
-    DependsOn:
-      - ApiTargetGroup
-      - MountTarget1
-      - MountTarget2
-    Properties:
-      Cluster: !Ref Cluster
-      ServiceName: !Sub "${ProjectName}-api"
-      LaunchType: FARGATE
-      DesiredCount: !Ref ApiDesiredCount
-      TaskDefinition: !Ref ApiTaskDefinition
-      HealthCheckGracePeriodSeconds: 120
-      DeploymentConfiguration:
-        MinimumHealthyPercent: 0
-        MaximumPercent: 100
-      NetworkConfiguration:
-        AwsvpcConfiguration:
-          AssignPublicIp: ENABLED
-          SecurityGroups:
-            - !Ref ApiSecurityGroup
-          Subnets:
-            - !Ref PublicSubnet1
-            - !Ref PublicSubnet2
-      LoadBalancers:
-        - ContainerName: api
-          ContainerPort: 8080
-          TargetGroupArn: !Ref ApiTargetGroup
-
-  WebService:
-    Type: AWS::ECS::Service
-    DependsOn:
-      - WebTargetGroup
-      - ApiService
-    Properties:
-      Cluster: !Ref Cluster
-      ServiceName: !Sub "${ProjectName}-web"
-      LaunchType: FARGATE
-      DesiredCount: 1
-      TaskDefinition: !Ref WebTaskDefinition
-      HealthCheckGracePeriodSeconds: 60
-      DeploymentConfiguration:
-        MinimumHealthyPercent: 100
-        MaximumPercent: 200
-      NetworkConfiguration:
-        AwsvpcConfiguration:
-          AssignPublicIp: ENABLED
-          SecurityGroups:
-            - !Ref WebSecurityGroup
-          Subnets:
-            - !Ref PublicSubnet1
-            - !Ref PublicSubnet2
-      LoadBalancers:
-        - ContainerName: web
-          ContainerPort: 3000
-          TargetGroupArn: !Ref WebTargetGroup
+      Domain: vpc
+      InstanceId: !Ref Instance
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-eip"
 
 Outputs:
-  SiteUrl:
-    Description: Public site URL
-    Value: !If
-      - EnableTls
-      - !Sub "https://${DomainName}"
-      - !Sub "http://${LoadBalancer.DNSName}"
+  InstanceId:
+    Description: EC2 instance id; connect with SSM Session Manager.
+    Value: !Ref Instance
 
-  ApiUrl:
-    Description: Public API base URL
-    Value: !If
-      - EnableTls
-      - !Sub "https://${DomainName}/api"
-      - !Sub "http://${LoadBalancer.DNSName}/api"
+  PublicIp:
+    Description: Elastic IP; point your domain's A record here.
+    Value: !Ref ElasticIp
 
-  LoadBalancerDnsName:
-    Description: ALB DNS name (point your DNS record here)
-    Value: !GetAtt LoadBalancer.DNSName
+  WebsiteUrl:
+    Description: Site URL once DNS and Caddy are configured.
+    Value: !Sub "https://${ElasticIp}"
 
-  ClusterName:
-    Description: ECS cluster name
-    Value: !Ref Cluster
+  BackupBucketName:
+    Description: S3 bucket that receives nightly database backups.
+    Value: !Ref BackupBucket
 
-  ApiServiceName:
-    Description: ECS API service name
-    Value: !Select [2, !Split ["/", !Ref ApiService]]
+  DataVolumeId:
+    Description: Encrypted EBS volume mounted at /data (retained on stack deletion).
+    Value: !Ref DataVolume
 
-  WebServiceName:
-    Description: ECS web service name
-    Value: !Select [2, !Split ["/", !Ref WebService]]
+  AdminAccessCommand:
+    Description: Open a shell on the instance through SSM (no SSH port is open).
+    Value: !Sub "aws ssm start-session --target ${Instance} --region ${AWS::Region}"

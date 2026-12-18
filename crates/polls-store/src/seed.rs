@@ -6,7 +6,7 @@
 //! - the bootstrap admin's password hash is refreshed from the environment,
 //!   but `active` is left alone so disabling the account persists.
 
-use polls_core::domain::{RosterStatus};
+use polls_core::domain::RosterStatus;
 use polls_core::time::{now_unix, parse_rfc3339};
 use serde::Deserialize;
 use sqlx::SqlitePool;
@@ -43,14 +43,16 @@ struct SeedCandidate {
 }
 
 pub async fn seed_elections(pool: &SqlitePool) -> Result<(), StoreError> {
-    let seed: Seed = serde_json::from_str(SEED_JSON).map_err(|e| StoreError::Seed(e.to_string()))?;
+    let seed: Seed =
+        serde_json::from_str(SEED_JSON).map_err(|e| StoreError::Seed(e.to_string()))?;
     let now = now_unix();
     for election in seed.elections {
         let open_at = parse_rfc3339(&election.open_at)
             .ok_or_else(|| StoreError::Seed(format!("bad open_at for {}", election.slug)))?;
         let close_at = parse_rfc3339(&election.close_at)
             .ok_or_else(|| StoreError::Seed(format!("bad close_at for {}", election.slug)))?;
-        let roster = RosterStatus::parse(&election.roster_status).unwrap_or(RosterStatus::PendingQa);
+        let roster =
+            RosterStatus::parse(&election.roster_status).unwrap_or(RosterStatus::PendingQa);
         sqlx::query(
             "INSERT INTO elections(slug,title,region,election_date,open_at,close_at,included,roster_status,source_url,source_label,created_at) \
              VALUES(?,?,?,?,?,?,?,?,?,?,?) \
@@ -96,7 +98,11 @@ pub async fn seed_elections(pool: &SqlitePool) -> Result<(), StoreError> {
 
 /// Insert the bootstrap admin if missing, or refresh its hash if the
 /// environment changed. Never flips a disabled account back to active.
-pub async fn seed_admin(pool: &SqlitePool, username: &str, password_hash: &str) -> Result<(), StoreError> {
+pub async fn seed_admin(
+    pool: &SqlitePool,
+    username: &str,
+    password_hash: &str,
+) -> Result<(), StoreError> {
     let now = now_unix();
     sqlx::query(
         "INSERT INTO admins(username,password_hash,active,created_at) VALUES(?,?,1,?) \

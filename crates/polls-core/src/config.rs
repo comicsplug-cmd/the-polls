@@ -81,7 +81,9 @@ fn env_usize(source: &dyn Fn(&str) -> Option<String>, name: &str, default: usize
 }
 
 fn nonempty(source: &dyn Fn(&str) -> Option<String>, name: &str) -> Option<String> {
-    source(name).map(|v| v.trim().to_owned()).filter(|v| !v.is_empty())
+    source(name)
+        .map(|v| v.trim().to_owned())
+        .filter(|v| !v.is_empty())
 }
 
 impl Config {
@@ -89,10 +91,12 @@ impl Config {
     /// safe defaults (payments stay locked, cookies are not marked Secure).
     pub fn from_source(source: impl Fn(&str) -> Option<String>) -> Self {
         let card_fingerprint_hmac_key = nonempty(&source, "CARD_FINGERPRINT_HMAC_KEY");
-        let vote_code_hmac_key = nonempty(&source, "VOTE_CODE_HMAC_KEY").or_else(|| card_fingerprint_hmac_key.clone());
+        let vote_code_hmac_key =
+            nonempty(&source, "VOTE_CODE_HMAC_KEY").or_else(|| card_fingerprint_hmac_key.clone());
         Self {
             bind: source("API_BIND").unwrap_or_else(|| "127.0.0.1:8080".into()),
-            database_url: source("DATABASE_URL").unwrap_or_else(|| "sqlite://./data/polls.sqlite?mode=rwc".into()),
+            database_url: source("DATABASE_URL")
+                .unwrap_or_else(|| "sqlite://./data/polls.sqlite?mode=rwc".into()),
             public_base_url: source("PUBLIC_BASE_URL")
                 .unwrap_or_else(|| "http://127.0.0.1:8080".into())
                 .trim()
@@ -104,30 +108,48 @@ impl Config {
                 .trim_end_matches('/')
                 .to_owned(),
             paystack_secret: nonempty(&source, "PAYSTACK_SECRET_KEY"),
-            synthetic_domain: source("PAYSTACK_SYNTHETIC_EMAIL_DOMAIN").unwrap_or_else(|| "receipts.invalid".into()),
+            synthetic_domain: source("PAYSTACK_SYNTHETIC_EMAIL_DOMAIN")
+                .unwrap_or_else(|| "receipts.invalid".into()),
             device_hmac_key: nonempty(&source, "DEVICE_FINGERPRINT_HMAC_KEY"),
             vote_code_hmac_key,
             card_fingerprint_hmac_key,
             admin_password_hash: nonempty(&source, "ADMIN_PASSWORD_HASH"),
             admin_session_hmac_key: nonempty(&source, "ADMIN_SESSION_HMAC_KEY"),
-            admin_username: source("ADMIN_USERNAME").map(|v| v.trim().to_owned()).filter(|v| !v.is_empty()).unwrap_or_else(|| "admin".into()),
+            admin_username: source("ADMIN_USERNAME")
+                .map(|v| v.trim().to_owned())
+                .filter(|v| !v.is_empty())
+                .unwrap_or_else(|| "admin".into()),
             trusted_proxy_hops: env_usize(&source, "TRUSTED_PROXY_HOPS", 1),
             cookie_secure: env_bool(&source, "COOKIE_SECURE", false),
             paid_polling_enabled: env_bool(&source, "PAID_POLLING_ENABLED", false),
             demo_mode: env_bool(&source, "DEMO_MODE", false),
             open_polls_now: env_bool(&source, "OPEN_POLLS_NOW", false),
             terms_approved: env_bool(&source, "TERMS_APPROVED", false),
-            fee_pass_through_confirmed: env_bool(&source, "PAYSTACK_FEE_PASS_THROUGH_CONFIRMED", false),
+            fee_pass_through_confirmed: env_bool(
+                &source,
+                "PAYSTACK_FEE_PASS_THROUGH_CONFIRMED",
+                false,
+            ),
             legal_review_approved: env_bool(&source, "LEGAL_REVIEW_APPROVED", false),
             paystack_live_approved: env_bool(&source, "PAYSTACK_LIVE_APPROVED", false),
             roster_verification_approved: env_bool(&source, "ROSTER_VERIFICATION_APPROVED", false),
-            payment_refund_rehearsals_complete: env_bool(&source, "PAYMENT_REFUND_REHEARSALS_COMPLETE", false),
+            payment_refund_rehearsals_complete: env_bool(
+                &source,
+                "PAYMENT_REFUND_REHEARSALS_COMPLETE",
+                false,
+            ),
             production_domain_configured: env_bool(&source, "PRODUCTION_DOMAIN_CONFIGURED", false),
             backups_and_restore_verified: env_bool(&source, "BACKUPS_AND_RESTORE_VERIFIED", false),
             refund_reserve_ready: env_bool(&source, "REFUND_RESERVE_READY", false),
             admin_controls_verified: env_bool(&source, "ADMIN_CONTROLS_VERIFIED", false),
-            operator_name: source("OPERATOR_NAME").map(|v| v.trim().to_owned()).filter(|v| !v.is_empty()).unwrap_or_else(|| "The Polls".into()),
-            support_email: source("SUPPORT_EMAIL").map(|v| v.trim().to_owned()).filter(|v| !v.is_empty()).unwrap_or_else(|| "support@thepolls.example".into()),
+            operator_name: source("OPERATOR_NAME")
+                .map(|v| v.trim().to_owned())
+                .filter(|v| !v.is_empty())
+                .unwrap_or_else(|| "The Polls".into()),
+            support_email: source("SUPPORT_EMAIL")
+                .map(|v| v.trim().to_owned())
+                .filter(|v| !v.is_empty())
+                .unwrap_or_else(|| "support@thepolls.example".into()),
         }
     }
 
@@ -213,7 +235,10 @@ impl Config {
             && self.admin_session_hmac_key.is_some()
             && self.cookie_secure
             && self.public_base_url.starts_with("https://")
-            && self.paystack_secret.as_deref().is_some_and(|key| key.starts_with("sk_live_"))
+            && self
+                .paystack_secret
+                .as_deref()
+                .is_some_and(|key| key.starts_with("sk_live_"))
     }
 
     /// Whether checkout may start. Demo mode is a deliberate test-key-only
@@ -229,7 +254,10 @@ impl Config {
             return false;
         }
         if self.demo_mode {
-            return self.paystack_secret.as_deref().is_some_and(|key| key.starts_with("sk_test_"));
+            return self
+                .paystack_secret
+                .as_deref()
+                .is_some_and(|key| key.starts_with("sk_test_"));
         }
         self.launch_gates_complete()
     }
@@ -240,12 +268,18 @@ impl Config {
 
     /// Validate values that must be well-formed for the process to start.
     pub fn validate(&self) -> Result<(), ConfigError> {
-        self.bind.parse::<SocketAddr>().map_err(|e| ConfigError::new(format!("API_BIND must be a socket address: {e}")))?;
-        let public = Url::parse(&self.public_base_url).map_err(|e| ConfigError::new(format!("PUBLIC_BASE_URL is not a valid URL: {e}")))?;
+        self.bind
+            .parse::<SocketAddr>()
+            .map_err(|e| ConfigError::new(format!("API_BIND must be a socket address: {e}")))?;
+        let public = Url::parse(&self.public_base_url)
+            .map_err(|e| ConfigError::new(format!("PUBLIC_BASE_URL is not a valid URL: {e}")))?;
         if !matches!(public.scheme(), "http" | "https") || public.host_str().is_none() {
-            return Err(ConfigError::new("PUBLIC_BASE_URL must be an absolute http(s) URL"));
+            return Err(ConfigError::new(
+                "PUBLIC_BASE_URL must be an absolute http(s) URL",
+            ));
         }
-        let paystack = Url::parse(&self.paystack_api_base).map_err(|e| ConfigError::new(format!("PAYSTACK_API_BASE is not a valid URL: {e}")))?;
+        let paystack = Url::parse(&self.paystack_api_base)
+            .map_err(|e| ConfigError::new(format!("PAYSTACK_API_BASE is not a valid URL: {e}")))?;
         if !matches!(paystack.scheme(), "http" | "https") {
             return Err(ConfigError::new("PAYSTACK_API_BASE must use http or https"));
         }
@@ -272,17 +306,24 @@ impl Config {
             warnings.push("live Paystack key configured with COOKIE_SECURE=false".into());
         }
         if self.demo_active() {
-            warnings.push("DEMO_MODE is active: Paystack test keys only, no real money moves".into());
+            warnings
+                .push("DEMO_MODE is active: Paystack test keys only, no real money moves".into());
         }
         warnings
     }
 
     pub fn callback_url(&self) -> String {
-        format!("{}/api/paystack/callback", self.public_base_url.trim_end_matches('/'))
+        format!(
+            "{}/api/paystack/callback",
+            self.public_base_url.trim_end_matches('/')
+        )
     }
 
     pub fn webhook_url(&self) -> String {
-        format!("{}/api/paystack/webhook", self.public_base_url.trim_end_matches('/'))
+        format!(
+            "{}/api/paystack/webhook",
+            self.public_base_url.trim_end_matches('/')
+        )
     }
 }
 
@@ -316,7 +357,11 @@ pub const COUNTRIES: &[(&str, &str)] = &[
 
 /// Whether a state code is offered for a country.
 pub fn state_codes_for(country: &str) -> &'static [(&'static str, &'static str)] {
-    if country == "NG" { NIGERIAN_STATES } else { &[] }
+    if country == "NG" {
+        NIGERIAN_STATES
+    } else {
+        &[]
+    }
 }
 
 pub fn parse_channel(value: &str) -> Result<Channel, &'static str> {
@@ -328,8 +373,16 @@ mod tests {
     use super::*;
 
     fn map(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
-        let owned: Vec<(String, String)> = pairs.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect();
-        move |name: &str| owned.iter().find(|(k, _)| k == name).map(|(_, v)| v.clone())
+        let owned: Vec<(String, String)> = pairs
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect();
+        move |name: &str| {
+            owned
+                .iter()
+                .find(|(k, _)| k == name)
+                .map(|(_, v)| v.clone())
+        }
     }
 
     #[test]
@@ -339,7 +392,10 @@ mod tests {
         assert!(!cfg.launch_gates_complete());
         assert_eq!(cfg.mode_label(), "live");
         assert!(cfg.validate().is_ok());
-        assert_eq!(cfg.callback_url(), "http://127.0.0.1:8080/api/paystack/callback");
+        assert_eq!(
+            cfg.callback_url(),
+            "http://127.0.0.1:8080/api/paystack/callback"
+        );
     }
 
     #[test]
@@ -368,7 +424,10 @@ mod tests {
         assert!(cfg.launch_gates_complete());
         assert!(cfg.payments_ready());
         assert_eq!(cfg.public_base_url, "https://polls.example");
-        assert_eq!(cfg.callback_url(), "https://polls.example/api/paystack/callback");
+        assert_eq!(
+            cfg.callback_url(),
+            "https://polls.example/api/paystack/callback"
+        );
         assert_eq!(cfg.vote_code_hmac_key.as_deref(), Some("c"));
     }
 
@@ -418,11 +477,17 @@ mod tests {
                 assert!(cfg.apply_toggle(key, true));
             }
         }
-        assert!(!cfg.payments_ready(), "a test key must never satisfy live mode");
+        assert!(
+            !cfg.payments_ready(),
+            "a test key must never satisfy live mode"
+        );
         assert!(cfg.apply_toggle("demo_mode", true));
         assert!(cfg.demo_mode);
         assert!(cfg.demo_active());
-        assert!(cfg.payments_ready(), "demo mode with a test key can rehearse checkout");
+        assert!(
+            cfg.payments_ready(),
+            "demo mode with a test key can rehearse checkout"
+        );
     }
 
     #[test]

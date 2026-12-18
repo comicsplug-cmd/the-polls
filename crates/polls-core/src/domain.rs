@@ -35,7 +35,10 @@ impl PublicStatus {
     }
 
     pub const fn is_terminal(self) -> bool {
-        matches!(self, Self::Counted | Self::Refunded | Self::RefundNeedsAttention | Self::NotCounted)
+        matches!(
+            self,
+            Self::Counted | Self::Refunded | Self::RefundNeedsAttention | Self::NotCounted
+        )
     }
 }
 
@@ -83,7 +86,14 @@ impl BallotStatus {
 
     /// Terminal statuses are never settled or refunded again automatically.
     pub const fn is_terminal(self) -> bool {
-        matches!(self, Self::Counted | Self::RefundPending | Self::Refunding | Self::Refunded | Self::RefundFailed)
+        matches!(
+            self,
+            Self::Counted
+                | Self::RefundPending
+                | Self::Refunding
+                | Self::Refunded
+                | Self::RefundFailed
+        )
     }
 }
 
@@ -262,7 +272,11 @@ pub fn poll_state(election: &Election, config: &Config, now: i64) -> PollState {
         return PollState::Excluded;
     }
     if config.demo_active() {
-        return if config.payments_ready() { PollState::Open } else { PollState::CheckoutLocked };
+        return if config.payments_ready() {
+            PollState::Open
+        } else {
+            PollState::CheckoutLocked
+        };
     }
     if election.roster_status != RosterStatus::Ready {
         return PollState::RosterPending;
@@ -284,15 +298,42 @@ pub fn poll_state(election: &Election, config: &Config, now: i64) -> PollState {
 
 /// The 36 states plus the FCT, with the codes used by the location selector.
 pub const NIGERIAN_STATES: &[(&str, &str)] = &[
-    ("AB", "Abia"), ("AD", "Adamawa"), ("AK", "Akwa Ibom"), ("AN", "Anambra"),
-    ("BA", "Bauchi"), ("BY", "Bayelsa"), ("BE", "Benue"), ("BO", "Borno"),
-    ("CR", "Cross River"), ("DE", "Delta"), ("EB", "Ebonyi"), ("ED", "Edo"),
-    ("EK", "Ekiti"), ("EN", "Enugu"), ("FC", "FCT"), ("GO", "Gombe"),
-    ("IM", "Imo"), ("JI", "Jigawa"), ("KD", "Kaduna"), ("KN", "Kano"),
-    ("KT", "Katsina"), ("KE", "Kebbi"), ("KO", "Kogi"), ("KW", "Kwara"),
-    ("LA", "Lagos"), ("NA", "Nasarawa"), ("NI", "Niger"), ("OG", "Ogun"),
-    ("ON", "Ondo"), ("OS", "Osun"), ("OY", "Oyo"), ("PL", "Plateau"),
-    ("RI", "Rivers"), ("SO", "Sokoto"), ("TA", "Taraba"), ("YO", "Yobe"),
+    ("AB", "Abia"),
+    ("AD", "Adamawa"),
+    ("AK", "Akwa Ibom"),
+    ("AN", "Anambra"),
+    ("BA", "Bauchi"),
+    ("BY", "Bayelsa"),
+    ("BE", "Benue"),
+    ("BO", "Borno"),
+    ("CR", "Cross River"),
+    ("DE", "Delta"),
+    ("EB", "Ebonyi"),
+    ("ED", "Edo"),
+    ("EK", "Ekiti"),
+    ("EN", "Enugu"),
+    ("FC", "FCT"),
+    ("GO", "Gombe"),
+    ("IM", "Imo"),
+    ("JI", "Jigawa"),
+    ("KD", "Kaduna"),
+    ("KN", "Kano"),
+    ("KT", "Katsina"),
+    ("KE", "Kebbi"),
+    ("KO", "Kogi"),
+    ("KW", "Kwara"),
+    ("LA", "Lagos"),
+    ("NA", "Nasarawa"),
+    ("NI", "Niger"),
+    ("OG", "Ogun"),
+    ("ON", "Ondo"),
+    ("OS", "Osun"),
+    ("OY", "Oyo"),
+    ("PL", "Plateau"),
+    ("RI", "Rivers"),
+    ("SO", "Sokoto"),
+    ("TA", "Taraba"),
+    ("YO", "Yobe"),
     ("ZA", "Zamfara"),
 ];
 
@@ -314,7 +355,10 @@ pub fn validate_location(country: Option<&str>, state: Option<&str>) -> Result<(
 /// Paystack-derived public ballot code (`TP<YY>-XXXXXXXX-XXXXXXXX`).
 pub fn normalize_public_ref(value: &str) -> Option<String> {
     let value = value.trim();
-    if let Some(rest) = value.strip_prefix("pr_").or_else(|| value.strip_prefix("PR_")) {
+    if let Some(rest) = value
+        .strip_prefix("pr_")
+        .or_else(|| value.strip_prefix("PR_"))
+    {
         return (rest.len() == 32 && rest.bytes().all(|b| b.is_ascii_hexdigit()))
             .then(|| format!("pr_{}", rest.to_ascii_lowercase()));
     }
@@ -328,7 +372,9 @@ pub fn normalize_public_ref(value: &str) -> Option<String> {
         && prefix_ok
         && parts[1].len() == 8
         && parts[2].len() == 8
-        && parts[1..].iter().all(|part| part.bytes().all(|b| b.is_ascii_hexdigit()))
+        && parts[1..]
+            .iter()
+            .all(|part| part.bytes().all(|b| b.is_ascii_hexdigit()))
     {
         return Some(upper);
     }
@@ -349,9 +395,23 @@ pub fn vote_code_prefix(close_at: i64) -> String {
 
 /// Public ballot code: one-way HMAC of the verified Paystack transaction id,
 /// scoped to the election. It never reveals the candidate or payment reference.
-pub fn vote_code_for(key: &str, election_id: i64, close_at: i64, provider_transaction_id: &str) -> String {
-    let digest = hmac256_hex(key, &format!("vote-code:{election_id}:{provider_transaction_id}")).to_uppercase();
-    format!("{}-{}-{}", vote_code_prefix(close_at), &digest[0..8], &digest[8..16])
+pub fn vote_code_for(
+    key: &str,
+    election_id: i64,
+    close_at: i64,
+    provider_transaction_id: &str,
+) -> String {
+    let digest = hmac256_hex(
+        key,
+        &format!("vote-code:{election_id}:{provider_transaction_id}"),
+    )
+    .to_uppercase();
+    format!(
+        "{}-{}-{}",
+        vote_code_prefix(close_at),
+        &digest[0..8],
+        &digest[8..16]
+    )
 }
 
 #[cfg(test)]
@@ -407,11 +467,26 @@ mod tests {
     fn poll_state_follows_roster_schedule_and_gates() {
         let cfg = ready_config();
         assert!(cfg.payments_ready());
-        assert_eq!(poll_state(&election(RosterStatus::Ready, true), &cfg, 150), PollState::Open);
-        assert_eq!(poll_state(&election(RosterStatus::PendingQa, true), &cfg, 150), PollState::RosterPending);
-        assert_eq!(poll_state(&election(RosterStatus::Ready, false), &cfg, 150), PollState::Excluded);
-        assert_eq!(poll_state(&election(RosterStatus::Ready, true), &cfg, 50), PollState::Scheduled);
-        assert_eq!(poll_state(&election(RosterStatus::Ready, true), &cfg, 250), PollState::Closed);
+        assert_eq!(
+            poll_state(&election(RosterStatus::Ready, true), &cfg, 150),
+            PollState::Open
+        );
+        assert_eq!(
+            poll_state(&election(RosterStatus::PendingQa, true), &cfg, 150),
+            PollState::RosterPending
+        );
+        assert_eq!(
+            poll_state(&election(RosterStatus::Ready, false), &cfg, 150),
+            PollState::Excluded
+        );
+        assert_eq!(
+            poll_state(&election(RosterStatus::Ready, true), &cfg, 50),
+            PollState::Scheduled
+        );
+        assert_eq!(
+            poll_state(&election(RosterStatus::Ready, true), &cfg, 250),
+            PollState::Closed
+        );
         let mut forced = election(RosterStatus::Ready, true);
         forced.force_closed_at = Some(150);
         assert_eq!(poll_state(&forced, &cfg, 150), PollState::ForceClosed);
@@ -421,15 +496,24 @@ mod tests {
     fn early_open_ignores_open_at_but_not_close() {
         let mut cfg = ready_config();
         cfg.open_polls_now = true;
-        assert_eq!(poll_state(&election(RosterStatus::Ready, true), &cfg, 50), PollState::Open);
-        assert_eq!(poll_state(&election(RosterStatus::Ready, true), &cfg, 250), PollState::Closed);
+        assert_eq!(
+            poll_state(&election(RosterStatus::Ready, true), &cfg, 50),
+            PollState::Open
+        );
+        assert_eq!(
+            poll_state(&election(RosterStatus::Ready, true), &cfg, 250),
+            PollState::Closed
+        );
     }
 
     #[test]
     fn checkout_locked_when_window_open_but_payments_not_ready() {
         let mut cfg = ready_config();
         cfg.paid_polling_enabled = false;
-        assert_eq!(poll_state(&election(RosterStatus::Ready, true), &cfg, 150), PollState::CheckoutLocked);
+        assert_eq!(
+            poll_state(&election(RosterStatus::Ready, true), &cfg, 150),
+            PollState::CheckoutLocked
+        );
     }
 
     #[test]
@@ -438,40 +522,86 @@ mod tests {
         cfg.demo_mode = true;
         // Live key + demo toggle must not enable demo behaviour.
         assert!(!cfg.demo_active());
-        assert_eq!(poll_state(&election(RosterStatus::PendingQa, true), &cfg, 250), PollState::RosterPending);
+        assert_eq!(
+            poll_state(&election(RosterStatus::PendingQa, true), &cfg, 250),
+            PollState::RosterPending
+        );
         // Test key enables demo mode and bypasses roster/schedule.
         cfg.paystack_secret = Some("sk_test_abc".into());
         assert!(cfg.demo_active());
-        assert_eq!(poll_state(&election(RosterStatus::PendingQa, true), &cfg, 250), PollState::Open);
+        assert_eq!(
+            poll_state(&election(RosterStatus::PendingQa, true), &cfg, 250),
+            PollState::Open
+        );
     }
 
     #[test]
     fn public_status_mapping_is_candidate_blind() {
-        assert_eq!(public_status(BallotStatus::Pending), PublicStatus::PaymentPending);
-        assert_eq!(public_status(BallotStatus::Verifying), PublicStatus::PaymentPending);
-        assert_eq!(public_status(BallotStatus::Abandoned), PublicStatus::NotCounted);
+        assert_eq!(
+            public_status(BallotStatus::Pending),
+            PublicStatus::PaymentPending
+        );
+        assert_eq!(
+            public_status(BallotStatus::Verifying),
+            PublicStatus::PaymentPending
+        );
+        assert_eq!(
+            public_status(BallotStatus::Abandoned),
+            PublicStatus::NotCounted
+        );
         assert_eq!(public_status(BallotStatus::Counted), PublicStatus::Counted);
-        assert_eq!(public_status(BallotStatus::RefundPending), PublicStatus::RefundInProgress);
-        assert_eq!(public_status(BallotStatus::Refunding), PublicStatus::RefundInProgress);
-        assert_eq!(public_status(BallotStatus::Refunded), PublicStatus::Refunded);
-        assert_eq!(public_status(BallotStatus::RefundFailed), PublicStatus::RefundNeedsAttention);
+        assert_eq!(
+            public_status(BallotStatus::RefundPending),
+            PublicStatus::RefundInProgress
+        );
+        assert_eq!(
+            public_status(BallotStatus::Refunding),
+            PublicStatus::RefundInProgress
+        );
+        assert_eq!(
+            public_status(BallotStatus::Refunded),
+            PublicStatus::Refunded
+        );
+        assert_eq!(
+            public_status(BallotStatus::RefundFailed),
+            PublicStatus::RefundNeedsAttention
+        );
     }
 
     #[test]
     fn terminal_statuses() {
-        for s in [BallotStatus::Counted, BallotStatus::RefundPending, BallotStatus::Refunding, BallotStatus::Refunded, BallotStatus::RefundFailed] {
+        for s in [
+            BallotStatus::Counted,
+            BallotStatus::RefundPending,
+            BallotStatus::Refunding,
+            BallotStatus::Refunded,
+            BallotStatus::RefundFailed,
+        ] {
             assert!(s.is_terminal());
         }
-        for s in [BallotStatus::Pending, BallotStatus::Verifying, BallotStatus::Abandoned] {
+        for s in [
+            BallotStatus::Pending,
+            BallotStatus::Verifying,
+            BallotStatus::Abandoned,
+        ] {
             assert!(!s.is_terminal());
         }
     }
 
     #[test]
     fn normalizes_receipt_ids_and_ballot_codes() {
-        assert_eq!(normalize_public_ref("PR_0123456789ABCDEF0123456789ABCDEF").as_deref(), Some("pr_0123456789abcdef0123456789abcdef"));
-        assert_eq!(normalize_public_ref("tp26-1a2b3c4d-5e6f7a8b").as_deref(), Some("TP26-1A2B3C4D-5E6F7A8B"));
-        assert_eq!(normalize_public_ref("TP27-1A2B3C4D-5E6F7A8B").as_deref(), Some("TP27-1A2B3C4D-5E6F7A8B"));
+        assert_eq!(
+            normalize_public_ref("PR_0123456789ABCDEF0123456789ABCDEF").as_deref(),
+            Some("pr_0123456789abcdef0123456789abcdef")
+        );
+        assert_eq!(
+            normalize_public_ref("tp26-1a2b3c4d-5e6f7a8b").as_deref(),
+            Some("TP26-1A2B3C4D-5E6F7A8B")
+        );
+        assert_eq!(
+            normalize_public_ref("TP27-1A2B3C4D-5E6F7A8B").as_deref(),
+            Some("TP27-1A2B3C4D-5E6F7A8B")
+        );
         assert_eq!(normalize_public_ref("pr_1234"), None);
         assert_eq!(normalize_public_ref("TPXX-1A2B3C4D-5E6F7A8B"), None);
         assert_eq!(normalize_public_ref("free text"), None);

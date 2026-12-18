@@ -18,8 +18,43 @@ pub struct PaymentRefundRecord {
     pub refund_amount_kobo: Option<i64>,
 }
 
-pub async fn get_refund_record(pool: &SqlitePool, ballot_id: i64) -> Result<Option<PaymentRefundRecord>, StoreError> {
-    let row: Option<(i64, String, Option<i64>, i64, Option<String>, String, Option<String>, Option<String>, Option<i64>)> =
+type RefundRecordRow = (
+    i64,
+    String,
+    Option<i64>,
+    i64,
+    Option<String>,
+    String,
+    Option<String>,
+    Option<String>,
+    Option<i64>,
+);
+type RefundClaimRow = (
+    String,
+    Option<i64>,
+    i64,
+    Option<String>,
+    String,
+    Option<String>,
+    Option<String>,
+);
+type PaymentLookupRow = (
+    String,
+    String,
+    String,
+    i64,
+    i64,
+    Option<i64>,
+    Option<String>,
+    Option<i64>,
+    String,
+);
+
+pub async fn get_refund_record(
+    pool: &SqlitePool,
+    ballot_id: i64,
+) -> Result<Option<PaymentRefundRecord>, StoreError> {
+    let row: Option<RefundRecordRow> =
         sqlx::query_as(
             "SELECT b.id, b.status, p.actual_amount_kobo, p.requested_amount_kobo, p.provider_transaction_id, p.reference, p.refund_reference, p.refund_status, p.refund_amount_kobo \
              FROM ballots b JOIN payments p ON p.ballot_id=b.id WHERE b.id=?",
@@ -27,19 +62,31 @@ pub async fn get_refund_record(pool: &SqlitePool, ballot_id: i64) -> Result<Opti
         .bind(ballot_id)
         .fetch_optional(pool)
         .await?;
-    Ok(row.and_then(|(ballot_id, status, actual, requested, provider_tx, reference, refund_reference, refund_status, refund_amount)| {
-        Some(PaymentRefundRecord {
+    Ok(row.and_then(
+        |(
             ballot_id,
-            status: BallotStatus::parse(&status)?,
-            actual_amount_kobo: actual,
-            requested_amount_kobo: requested,
-            provider_transaction_id: provider_tx,
+            status,
+            actual,
+            requested,
+            provider_tx,
             reference,
             refund_reference,
             refund_status,
-            refund_amount_kobo: refund_amount,
-        })
-    }))
+            refund_amount,
+        )| {
+            Some(PaymentRefundRecord {
+                ballot_id,
+                status: BallotStatus::parse(&status)?,
+                actual_amount_kobo: actual,
+                requested_amount_kobo: requested,
+                provider_transaction_id: provider_tx,
+                reference,
+                refund_reference,
+                refund_status,
+                refund_amount_kobo: refund_amount,
+            })
+        },
+    ))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,14 +125,23 @@ pub async fn claim_refund(
     now: i64,
 ) -> Result<RefundClaim, StoreError> {
     let mut tx = pool.begin().await?;
-    let row: Option<(String, Option<i64>, i64, Option<String>, String, Option<String>, Option<String>)> = sqlx::query_as(
+    let row: Option<RefundClaimRow> = sqlx::query_as(
         "SELECT b.status, p.actual_amount_kobo, p.requested_amount_kobo, p.provider_transaction_id, p.reference, p.refund_reference, p.refund_status \
          FROM ballots b JOIN payments p ON p.ballot_id=b.id WHERE b.id=?",
     )
     .bind(ballot_id)
     .fetch_optional(&mut *tx)
     .await?;
-    let Some((status_raw, actual, requested, provider_tx, reference, refund_reference, refund_status)) = row else {
+    let Some((
+        status_raw,
+        actual,
+        requested,
+        provider_tx,
+        reference,
+        refund_reference,
+        refund_status,
+    )) = row
+    else {
         return Ok(RefundClaim::NoClaim);
     };
     let status = BallotStatus::parse(&status_raw).unwrap_or(BallotStatus::Abandoned);
@@ -100,7 +156,10 @@ pub async fn claim_refund(
         }
         return Ok(RefundClaim::AlreadyDone);
     }
-    if matches!(refund_status.as_deref(), Some("pending" | "processing" | "needs_attention")) {
+    if matches!(
+        refund_status.as_deref(),
+        Some("pending" | "processing" | "needs_attention")
+    ) {
         return Ok(RefundClaim::InProgress);
     }
     if !matches!(refund_status.as_deref(), None | Some("failed" | "rejected")) {
@@ -110,7 +169,10 @@ pub async fn claim_refund(
     let actual_amount = actual.unwrap_or(0);
     let amount_kobo = match kind {
         RefundKind::Full => {
-            if !matches!(status, BallotStatus::RefundPending | BallotStatus::RefundFailed) {
+            if !matches!(
+                status,
+                BallotStatus::RefundPending | BallotStatus::RefundFailed
+            ) {
                 return Ok(RefundClaim::NoClaim);
             }
             actual_amount
@@ -247,32 +309,47 @@ pub struct PaymentLookup {
     pub channel: String,
 }
 
-pub async fn lookup_payment(pool: &SqlitePool, reference: &str) -> Result<Option<PaymentLookup>, StoreError> {
-    let row: Option<(String, String, String, i64, i64, Option<i64>, Option<String>, Option<i64>, String)> = sqlx::query_as(
+pub async fn lookup_payment(
+    pool: &SqlitePool,
+    reference: &str,
+) -> Result<Option<PaymentLookup>, StoreError> {
+    let row: Option<PaymentLookupRow> = sqlx::query_as(
         "SELECT b.receipt_id, e.title, b.status, p.base_amount_kobo, p.requested_amount_kobo, p.actual_amount_kobo, p.refund_status, p.refund_amount_kobo, p.channel \
          FROM payments p JOIN ballots b ON b.id=p.ballot_id JOIN elections e ON e.id=b.election_id WHERE p.reference=?",
     )
     .bind(reference)
     .fetch_optional(pool)
     .await?;
-    Ok(row.map(|(receipt_id, poll, status, base, requested, actual, refund_status, refund_amount, channel)| {
-        let surplus = match actual {
-            Some(actual) if actual > requested => Some(actual - requested),
-            _ => None,
-        };
-        PaymentLookup {
+    Ok(row.map(
+        |(
             receipt_id,
             poll,
             status,
-            base_amount_kobo: base,
-            requested_amount_kobo: requested,
-            actual_amount_kobo: actual,
-            surplus_kobo: surplus,
+            base,
+            requested,
+            actual,
             refund_status,
-            refund_amount_kobo: refund_amount,
+            refund_amount,
             channel,
-        }
-    }))
+        )| {
+            let surplus = match actual {
+                Some(actual) if actual > requested => Some(actual - requested),
+                _ => None,
+            };
+            PaymentLookup {
+                receipt_id,
+                poll,
+                status,
+                base_amount_kobo: base,
+                requested_amount_kobo: requested,
+                actual_amount_kobo: actual,
+                surplus_kobo: surplus,
+                refund_status,
+                refund_amount_kobo: refund_amount,
+                channel,
+            }
+        },
+    ))
 }
 
 #[derive(Debug, Clone)]
@@ -283,7 +360,11 @@ pub struct RefundPollRow {
 }
 
 /// Refunds awaiting a provider status refresh.
-pub async fn refunds_to_poll(pool: &SqlitePool, checked_before: i64, limit: i64) -> Result<Vec<RefundPollRow>, StoreError> {
+pub async fn refunds_to_poll(
+    pool: &SqlitePool,
+    checked_before: i64,
+    limit: i64,
+) -> Result<Vec<RefundPollRow>, StoreError> {
     let rows: Vec<(i64, String, String)> = sqlx::query_as(
         "SELECT p.ballot_id, p.refund_reference, b.status \
          FROM payments p JOIN ballots b ON b.id=p.ballot_id \
@@ -299,14 +380,26 @@ pub async fn refunds_to_poll(pool: &SqlitePool, checked_before: i64, limit: i64)
         .into_iter()
         .filter_map(|(ballot_id, refund_reference, status)| {
             let status = BallotStatus::parse(&status)?;
-            let kind = if status == BallotStatus::Counted { RefundKind::Surplus } else { RefundKind::Full };
-            Some(RefundPollRow { ballot_id, refund_reference, kind })
+            let kind = if status == BallotStatus::Counted {
+                RefundKind::Surplus
+            } else {
+                RefundKind::Full
+            };
+            Some(RefundPollRow {
+                ballot_id,
+                refund_reference,
+                kind,
+            })
         })
         .collect())
 }
 
 /// Refunds that were committed but never reached Paystack (no refund reference).
-pub async fn unsent_refunds(pool: &SqlitePool, older_than: i64, limit: i64) -> Result<Vec<i64>, StoreError> {
+pub async fn unsent_refunds(
+    pool: &SqlitePool,
+    older_than: i64,
+    limit: i64,
+) -> Result<Vec<i64>, StoreError> {
     let ids = sqlx::query_scalar(
         "SELECT b.id FROM ballots b JOIN payments p ON p.ballot_id=b.id \
          WHERE b.status='refund_pending' AND p.refund_reference IS NULL AND b.created_at <= ? \
@@ -338,7 +431,11 @@ pub async fn find_ballot_for_refund_webhook(
     .await?;
     Ok(row.and_then(|(ballot_id, status)| {
         let status = BallotStatus::parse(&status)?;
-        let kind = if status == BallotStatus::Counted { RefundKind::Surplus } else { RefundKind::Full };
+        let kind = if status == BallotStatus::Counted {
+            RefundKind::Surplus
+        } else {
+            RefundKind::Full
+        };
         Some((ballot_id, kind))
     }))
 }

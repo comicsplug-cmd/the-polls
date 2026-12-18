@@ -10,7 +10,12 @@ pub async fn robots(State(state): State<WebState>) -> Response {
     let body = format!(
         "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /admin/\nDisallow: /find\nDisallow: /find/\nSitemap: {base}/sitemap.xml\n"
     );
-    (StatusCode::OK, [(header::CONTENT_TYPE, "text/plain; charset=utf-8")], body).into_response()
+    (
+        StatusCode::OK,
+        [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],
+        body,
+    )
+        .into_response()
 }
 
 pub async fn sitemap(State(state): State<WebState>) -> Response {
@@ -34,14 +39,21 @@ pub async fn sitemap(State(state): State<WebState>) -> Response {
             tracing::error!(%error, "sitemap could not list elections");
         }
     }
-    let mut xml = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
+    let mut xml = String::from(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n",
+    );
     for url in urls {
         xml.push_str("  <url><loc>");
         xml.push_str(&escape_xml(&url));
         xml.push_str("</loc></url>\n");
     }
     xml.push_str("</urlset>\n");
-    (StatusCode::OK, [(header::CONTENT_TYPE, "application/xml; charset=utf-8")], xml).into_response()
+    (
+        StatusCode::OK,
+        [(header::CONTENT_TYPE, "application/xml; charset=utf-8")],
+        xml,
+    )
+        .into_response()
 }
 
 fn escape_xml(value: &str) -> String {

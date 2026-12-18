@@ -7,7 +7,7 @@ use polls_core::crypto::{ct_eq, hash_password, hmac256_hex, random_hex, verify_p
 use polls_core::domain::RosterStatus;
 use polls_core::time::now_unix;
 use polls_store::admin::{
-    self, AdminActiveOutcome, AdminAccountRow, AuditRow, OverviewElectionRow, SessionRow,
+    self, AdminAccountRow, AdminActiveOutcome, AuditRow, OverviewElectionRow, SessionRow,
 };
 use polls_store::refunds::PaymentLookup;
 use polls_store::{StoreError, ballots};
@@ -96,7 +96,11 @@ pub async fn login(app: &App, username: &str, password: &str) -> Result<LoginRes
     if let Err(error) = admin::touch_last_login(&app.db, creds.id, now).await {
         tracing::warn!(%error, "could not update last login time");
     }
-    Ok(LoginResult { token, csrf_token, admin_id: creds.id })
+    Ok(LoginResult {
+        token,
+        csrf_token,
+        admin_id: creds.id,
+    })
 }
 
 pub async fn logout(app: &App, token: &str) -> Result<(), ServiceError> {
@@ -120,7 +124,8 @@ pub async fn authenticate(
         .await?
         .ok_or_else(|| ServiceError::Unauthorized("Admin session required".into()))?;
     if require_csrf {
-        let csrf = csrf_token.ok_or_else(|| ServiceError::Forbidden("Missing CSRF token".into()))?;
+        let csrf =
+            csrf_token.ok_or_else(|| ServiceError::Forbidden("Missing CSRF token".into()))?;
         let expected = hmac256_hex(key, csrf);
         if !ct_eq(session.csrf_hash.as_bytes(), expected.as_bytes()) {
             return Err(ServiceError::Forbidden("Invalid CSRF token".into()));
@@ -130,7 +135,11 @@ pub async fn authenticate(
 }
 
 /// Validate the CSRF token of an already-resolved session without re-reading it.
-pub fn verify_csrf(app: &App, session: &SessionRow, csrf_token: Option<&str>) -> Result<(), ServiceError> {
+pub fn verify_csrf(
+    app: &App,
+    session: &SessionRow,
+    csrf_token: Option<&str>,
+) -> Result<(), ServiceError> {
     let key = session_key(app)?;
     let csrf = csrf_token.ok_or_else(|| ServiceError::Forbidden("Missing CSRF token".into()))?;
     let expected = hmac256_hex(key, csrf);
@@ -149,12 +158,21 @@ pub async fn settings_snapshot(app: &App) -> Result<Vec<SettingView>, ServiceErr
         .map(|key| SettingView {
             key,
             enabled: effective.toggle_value(key).unwrap_or(false),
-            source: if keys.iter().any(|k| k == key) { "console" } else { "environment" },
+            source: if keys.iter().any(|k| k == key) {
+                "console"
+            } else {
+                "environment"
+            },
         })
         .collect())
 }
 
-pub async fn set_setting(app: &App, session: &SessionRow, key: &str, enabled: bool) -> Result<(), ServiceError> {
+pub async fn set_setting(
+    app: &App,
+    session: &SessionRow,
+    key: &str,
+    enabled: bool,
+) -> Result<(), ServiceError> {
     if !TOGGLE_KEYS.contains(&key) {
         return Err(ServiceError::Validation("Unknown setting".into()));
     }
@@ -191,7 +209,12 @@ pub async fn list_accounts(app: &App) -> Result<Vec<AdminAccountRow>, ServiceErr
     Ok(admin::list_admins(&app.db).await?)
 }
 
-pub async fn create_account(app: &App, session: &SessionRow, username: &str, password: &str) -> Result<i64, ServiceError> {
+pub async fn create_account(
+    app: &App,
+    session: &SessionRow,
+    username: &str,
+    password: &str,
+) -> Result<i64, ServiceError> {
     let username = username.trim();
     let valid_username = (3..=64).contains(&username.chars().count())
         && username
@@ -199,17 +222,21 @@ pub async fn create_account(app: &App, session: &SessionRow, username: &str, pas
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));
     if !valid_username {
         return Err(ServiceError::Validation(
-            "Username must be 3-64 characters using letters, numbers, dots, underscores or hyphens".into(),
+            "Username must be 3-64 characters using letters, numbers, dots, underscores or hyphens"
+                .into(),
         ));
     }
     let password_chars = password.chars().count();
     if password_chars < 16 {
-        return Err(ServiceError::Validation("Password must be at least 16 characters".into()));
+        return Err(ServiceError::Validation(
+            "Password must be at least 16 characters".into(),
+        ));
     }
     if password_chars > 256 {
         return Err(ServiceError::Validation("Password is too long".into()));
     }
-    let hash = hash_password(password).map_err(|e| ServiceError::Internal(format!("could not hash password: {e}")))?;
+    let hash = hash_password(password)
+        .map_err(|e| ServiceError::Internal(format!("could not hash password: {e}")))?;
     admin::create_admin(&app.db, username, &hash, session.admin_id, now_unix())
         .await
         .map_err(|error| match error {
@@ -226,15 +253,24 @@ pub async fn set_account_active(
 ) -> Result<(), ServiceError> {
     match admin::set_admin_active(&app.db, target_id, active, session.admin_id, now_unix()).await? {
         AdminActiveOutcome::Updated => Ok(()),
-        AdminActiveOutcome::NotFound => Err(ServiceError::NotFound("Admin account not found".into())),
+        AdminActiveOutcome::NotFound => {
+            Err(ServiceError::NotFound("Admin account not found".into()))
+        }
         AdminActiveOutcome::SelfDisable => Err(ServiceError::Conflict(
             "You cannot disable your own account while signed in. Another admin must do it.".into(),
         )),
-        AdminActiveOutcome::LastActive => Err(ServiceError::Conflict("The last active admin cannot be disabled".into())),
+        AdminActiveOutcome::LastActive => Err(ServiceError::Conflict(
+            "The last active admin cannot be disabled".into(),
+        )),
     }
 }
 
-pub async fn set_roster(app: &App, session: &SessionRow, slug: &str, status: RosterStatus) -> Result<(), ServiceError> {
+pub async fn set_roster(
+    app: &App,
+    session: &SessionRow,
+    slug: &str,
+    status: RosterStatus,
+) -> Result<(), ServiceError> {
     if admin::set_roster_status(&app.db, slug, status, session.admin_id, now_unix()).await? {
         Ok(())
     } else {
@@ -246,7 +282,9 @@ pub async fn force_close(app: &App, session: &SessionRow, slug: &str) -> Result<
     if admin::force_close(&app.db, slug, session.admin_id, now_unix()).await? {
         Ok(())
     } else {
-        Err(ServiceError::Conflict("Poll not found or already closed".into()))
+        Err(ServiceError::Conflict(
+            "Poll not found or already closed".into(),
+        ))
     }
 }
 
@@ -254,23 +292,41 @@ pub async fn reopen(app: &App, session: &SessionRow, slug: &str) -> Result<(), S
     if admin::reopen_election(&app.db, slug, session.admin_id, now_unix()).await? {
         Ok(())
     } else {
-        Err(ServiceError::Conflict("Poll not found or not force-closed".into()))
+        Err(ServiceError::Conflict(
+            "Poll not found or not force-closed".into(),
+        ))
     }
 }
 
-pub async fn lookup_payment(app: &App, session: &SessionRow, reference: &str) -> Result<Option<PaymentLookup>, ServiceError> {
+pub async fn lookup_payment(
+    app: &App,
+    session: &SessionRow,
+    reference: &str,
+) -> Result<Option<PaymentLookup>, ServiceError> {
     let reference = reference.trim();
     if reference.is_empty() {
         return Err(ServiceError::Validation("Enter a payment reference".into()));
     }
     let row = polls_store::refunds::lookup_payment(&app.db, reference).await?;
     if row.is_some() {
-        admin::insert_audit(&app.db, session.admin_id, "payment_lookup", reference, serde_json::json!({}), now_unix()).await?;
+        admin::insert_audit(
+            &app.db,
+            session.admin_id,
+            "payment_lookup",
+            reference,
+            serde_json::json!({}),
+            now_unix(),
+        )
+        .await?;
     }
     Ok(row)
 }
 
-pub async fn audit_page(app: &App, page: i64, per_page: i64) -> Result<(Vec<AuditRow>, i64), ServiceError> {
+pub async fn audit_page(
+    app: &App,
+    page: i64,
+    per_page: i64,
+) -> Result<(Vec<AuditRow>, i64), ServiceError> {
     let total = admin::count_audit(&app.db).await?;
     let page = page.max(1);
     let rows = admin::list_audit(&app.db, per_page, (page - 1) * per_page).await?;
@@ -278,7 +334,10 @@ pub async fn audit_page(app: &App, page: i64, per_page: i64) -> Result<(Vec<Audi
 }
 
 /// Resolve a ballot by receipt for admin refund actions.
-pub async fn ballot_for_receipt(app: &App, receipt_id: &str) -> Result<(i64, polls_core::domain::BallotStatus), ServiceError> {
+pub async fn ballot_for_receipt(
+    app: &App,
+    receipt_id: &str,
+) -> Result<(i64, polls_core::domain::BallotStatus), ServiceError> {
     ballots::get_ballot_by_receipt(&app.db, receipt_id)
         .await?
         .ok_or_else(|| ServiceError::NotFound("Receipt not found".into()))

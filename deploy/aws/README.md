@@ -1,13 +1,21 @@
 # AWS deployment
 
-This folder holds the AWS hosting baseline for The Polls.
+The Polls runs as **one safe-Rust binary** on one EC2 instance, with SQLite on
+a persistent encrypted EBS volume and database backups in a private S3 bucket.
+This folder holds the CloudFormation template that provisions that host.
 
-- `cloudformation.yml` — ECS Fargate (API + web), Application Load Balancer,
-  EFS volume for the SQLite database, CloudWatch logs, and IAM execution role.
-- `../.github/workflows/aws-deploy.yml` — builds both images, pushes them to
-  ECR, and creates/updates the stack from GitHub Actions.
+- `cloudformation.yml` — VPC with one public subnet, EC2 instance (Amazon Linux
+  2023, Docker installed at boot), encrypted gp3 EBS data volume mounted at
+  `/data`, Elastic IP, security group allowing only 80/443, IAM instance profile
+  for SSM Session Manager and S3 backup writes, and a private versioned S3
+  backup bucket with lifecycle expiry.
+- `../Caddyfile` — Caddy terminates HTTPS and proxies everything to the single
+  container on port 8080.
+- `../../docker-compose.prod.yml` — production compose: `app` + `caddy`.
 
-Full walkthrough (secrets, OIDC role, TLS, DNS, operations):
-[`../docs/AWS-DEPLOY.md`](../docs/AWS-DEPLOY.md).
+Full walkthrough (secrets, deploy, DNS, TLS, backups, updates):
+[`../../docs/AWS-DEPLOY.md`](../../docs/AWS-DEPLOY.md).
 
-The API must remain at exactly one task; SQLite on EFS is a single-writer store.
+The database is a single SQLite file. Run exactly one `app` container; never
+scale the service horizontally. The EBS volume and S3 bucket are retained if
+the stack is deleted.

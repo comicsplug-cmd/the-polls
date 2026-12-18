@@ -1,3 +1,0 @@
-.countdown { font: 13px var(--mono); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
-.countdown-demo { color: var(--gold-text); font-size: 11px; letter-spacing: .1em; }
-.countdown-closed, .countdown-soon { color: var(--red); }

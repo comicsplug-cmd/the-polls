@@ -1,17 +1,15 @@
 {$POLL_DOMAIN} {
 	encode zstd gzip
-	
+
+	# Every path goes to the single Rust binary; it serves pages, JSON API,
+	# assets, Paystack webhook/callback and the admin console on one port.
+	reverse_proxy {$APP_UPSTREAM:app:8080}
+
 	header {
-		X-Content-Type-Options "nosniff"
-		X-Frame-Options "DENY"
-		Referrer-Policy "no-referrer"
-		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		-Server
 	}
 
-	@api path /api/*
-	reverse_proxy @api {$API_UPSTREAM:127.0.0.1:8080}
-	reverse_proxy {$WEB_UPSTREAM:127.0.0.1:3000}
-
-	# Keep access logging disabled: Paystack sends its private reference in the callback query string.
+	# Access logging stays disabled: Paystack puts its private reference in
+	# the callback query string. Caddy's default is no access log; do not
+	# enable query-string logging.
 }

@@ -20,7 +20,8 @@ pub fn random_hex<const N: usize>() -> String {
 }
 
 pub fn hmac256_hex(key: &str, value: &str) -> String {
-    let mut mac = HmacSha256::new_from_slice(key.as_bytes()).expect("HMAC accepts keys of any length");
+    let mut mac =
+        HmacSha256::new_from_slice(key.as_bytes()).expect("HMAC accepts keys of any length");
     mac.update(value.as_bytes());
     hex::encode(mac.finalize().into_bytes())
 }
@@ -31,15 +32,22 @@ pub fn ct_eq(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && bool::from(a.ct_eq(b))
 }
 
+/// HMAC-SHA512 hex digest, used for Paystack webhook signatures.
+pub fn hmac512_hex(key: &str, body: &[u8]) -> String {
+    let mut mac =
+        HmacSha512::new_from_slice(key.as_bytes()).expect("HMAC accepts keys of any length");
+    mac.update(body);
+    hex::encode(mac.finalize().into_bytes())
+}
+
 /// Verify a Paystack webhook signature: HMAC-SHA512 over the raw request body,
 /// hex encoded (case-insensitive), compared in constant time.
 pub fn verify_hmac512(key: &str, body: &[u8], signature_hex: &str) -> bool {
-    let Ok(mut mac) = HmacSha512::new_from_slice(key.as_bytes()) else {
-        return false;
-    };
-    mac.update(body);
-    let expected = hex::encode(mac.finalize().into_bytes());
-    ct_eq(expected.as_bytes(), signature_hex.trim().to_ascii_lowercase().as_bytes())
+    let expected = hmac512_hex(key, body);
+    ct_eq(
+        expected.as_bytes(),
+        signature_hex.trim().to_ascii_lowercase().as_bytes(),
+    )
 }
 
 /// Argon2id PHC hash for an admin password (16+ characters enforced by callers).
@@ -54,9 +62,16 @@ pub fn hash_password(password: &str) -> Result<String, String> {
 /// Verify a password against an Argon2 PHC string. Returns false on any parse error.
 pub fn verify_password(password: &str, phc: &str) -> bool {
     match PasswordHash::new(phc) {
-        Ok(parsed) => Argon2::default().verify_password(password.as_bytes(), &parsed).is_ok(),
+        Ok(parsed) => Argon2::default()
+            .verify_password(password.as_bytes(), &parsed)
+            .is_ok(),
         Err(_) => false,
     }
+}
+
+/// SHA-256 hex digest, used for webhook event idempotency keys.
+pub fn sha256_hex(value: &str) -> String {
+    hex::encode(Sha256::digest(value.as_bytes()))
 }
 
 #[cfg(test)]
@@ -98,9 +113,4 @@ mod tests {
         assert!(!ct_eq(b"abc", b"abd"));
         assert!(!ct_eq(b"abc", b"ab"));
     }
-}
-
-/// SHA-256 hex digest, used for webhook event idempotency keys.
-pub fn sha256_hex(value: &str) -> String {
-    hex::encode(Sha256::digest(value.as_bytes()))
 }

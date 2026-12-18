@@ -28,7 +28,9 @@ pub fn matches(poll: &FinderPoll, query: &str) -> bool {
         return true;
     }
     let haystack = words(&format!("{} {}", poll.region, poll.title));
-    terms.iter().all(|term| haystack.iter().any(|word| word.starts_with(term)))
+    terms
+        .iter()
+        .all(|term| haystack.iter().any(|word| word.starts_with(term)))
 }
 
 pub fn filter<'a>(polls: &'a [FinderPoll], query: &str) -> Vec<&'a FinderPoll> {
@@ -38,7 +40,9 @@ pub fn filter<'a>(polls: &'a [FinderPoll], query: &str) -> Vec<&'a FinderPoll> {
 pub fn build_status(query: &str, match_count: usize, total: usize) -> String {
     let trimmed = query.trim();
     if trimmed.is_empty() {
-        return format!("{total} governorship races listed. Type part of a state name to narrow the list.");
+        return format!(
+            "{total} governorship races listed. Type part of a state name to narrow the list."
+        );
     }
     match match_count {
         0 => format!("No governorship race matches “{trimmed}”."),
@@ -63,7 +67,11 @@ mod tests {
 
     #[test]
     fn rivers_does_not_match_cross_river() {
-        let polls = vec![poll("Cross River State", false), poll("Rivers State", false), poll("Lagos State", true)];
+        let polls = vec![
+            poll("Cross River State", false),
+            poll("Rivers State", false),
+            poll("Lagos State", true),
+        ];
         let found = filter(&polls, "Rivers");
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].region, "Rivers State");
@@ -71,7 +79,11 @@ mod tests {
 
     #[test]
     fn prefix_typing_matches() {
-        let polls = vec![poll("Lagos State", true), poll("Kano State", false), poll("Akwa Ibom State", false)];
+        let polls = vec![
+            poll("Lagos State", true),
+            poll("Kano State", false),
+            poll("Akwa Ibom State", false),
+        ];
         assert_eq!(filter(&polls, "lag").len(), 1);
         assert_eq!(filter(&polls, "akwa ibom").len(), 1);
         assert_eq!(filter(&polls, "  ").len(), 3);
@@ -88,7 +100,10 @@ mod tests {
     fn status_messages() {
         assert!(build_status("", 3, 28).contains("28 governorship races"));
         assert_eq!(build_status("Rivers", 1, 28), "1 match for “Rivers”.");
-        assert_eq!(build_status("River", 0, 28), "No governorship race matches “River”.");
+        assert_eq!(
+            build_status("River", 0, 28),
+            "No governorship race matches “River”."
+        );
         assert_eq!(build_status("a", 4, 28), "4 matches for “a”.");
     }
 }

@@ -73,7 +73,9 @@ pub async fn run_cycle(app: &App, now: i64) -> Result<WorkerReport, ServiceError
 
     let (stuck, attention) = ballots::health_counts(&app.db, now).await?;
     if stuck > 0 || attention > 0 {
-        tracing::error!("operations alert: {stuck} stuck payments, {attention} refunds need attention");
+        tracing::error!(
+            "operations alert: {stuck} stuck payments, {attention} refunds need attention"
+        );
     }
     Ok(report)
 }

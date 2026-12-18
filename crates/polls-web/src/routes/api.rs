@@ -24,7 +24,12 @@ pub fn state_key(state: PollState) -> &'static str {
     }
 }
 
-async fn election_value(app: &App, election: &Election, effective: &Config, now: i64) -> Result<Value, StoreError> {
+async fn election_value(
+    app: &App,
+    election: &Election,
+    effective: &Config,
+    now: i64,
+) -> Result<Value, StoreError> {
     let candidates = elections::list_candidates(&app.db, election.id).await?;
     let state = poll_state(election, effective, now);
     Ok(json!({
@@ -49,14 +54,20 @@ pub async fn health(State(state): State<WebState>) -> Response {
     let app = &state.app;
     if let Err(error) = polls_store::ping(&app.db).await {
         tracing::error!(%error, "health: database unavailable");
-        return api_json(StatusCode::SERVICE_UNAVAILABLE, json!({ "ok": false, "error": "Database unavailable" }));
+        return api_json(
+            StatusCode::SERVICE_UNAVAILABLE,
+            json!({ "ok": false, "error": "Database unavailable" }),
+        );
     }
     let now = now_unix();
     let (stuck, attention) = match ballots::health_counts(&app.db, now).await {
         Ok(counts) => counts,
         Err(error) => {
             tracing::error!(%error, "health: counts unavailable");
-            return api_json(StatusCode::SERVICE_UNAVAILABLE, json!({ "ok": false, "error": "Database unavailable" }));
+            return api_json(
+                StatusCode::SERVICE_UNAVAILABLE,
+                json!({ "ok": false, "error": "Database unavailable" }),
+            );
         }
     };
     let mut reasons = Vec::new();
@@ -158,7 +169,10 @@ pub async fn get_tally(State(state): State<WebState>, Path(slug): Path<String>) 
         Err(error) => return internal_error(&state, error),
     };
     match tallies::load_tally(&app.db, election.id, &election.title).await {
-        Ok(tally) => api_json(StatusCode::OK, serde_json::to_value(tally).unwrap_or(Value::Null)),
+        Ok(tally) => api_json(
+            StatusCode::OK,
+            serde_json::to_value(tally).unwrap_or(Value::Null),
+        ),
         Err(error) => internal_error(&state, error),
     }
 }
@@ -168,7 +182,9 @@ pub async fn list_tallies(State(state): State<WebState>) -> Response {
         Ok(rows) => {
             let map: serde_json::Map<String, Value> = rows
                 .into_iter()
-                .filter_map(|(slug, tally)| serde_json::to_value(tally).ok().map(|value| (slug, value)))
+                .filter_map(|(slug, tally)| {
+                    serde_json::to_value(tally).ok().map(|value| (slug, value))
+                })
                 .collect();
             api_json(StatusCode::OK, json!({ "tallies": map }))
         }
@@ -176,9 +192,16 @@ pub async fn list_tallies(State(state): State<WebState>) -> Response {
     }
 }
 
-pub async fn get_receipt(State(state): State<WebState>, Path(receipt_id): Path<String>) -> Response {
+pub async fn get_receipt(
+    State(state): State<WebState>,
+    Path(receipt_id): Path<String>,
+) -> Response {
     let Some(lookup) = polls_core::normalize_public_ref(&receipt_id) else {
-        return api_error(StatusCode::BAD_REQUEST, "invalid_receipt", "Receipt ID not recognised");
+        return api_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_receipt",
+            "Receipt ID not recognised",
+        );
     };
     match ballots::find_receipt(&state.app.db, &lookup).await {
         Ok(Some(receipt)) => {
@@ -190,7 +213,10 @@ pub async fn get_receipt(State(state): State<WebState>, Path(receipt_id): Path<S
                 created_at: receipt.created_at,
                 counted_at: receipt.counted_at,
             };
-            api_json(StatusCode::OK, serde_json::to_value(public).unwrap_or(Value::Null))
+            api_json(
+                StatusCode::OK,
+                serde_json::to_value(public).unwrap_or(Value::Null),
+            )
         }
         Ok(None) => api_error(StatusCode::NOT_FOUND, "not_found", "Receipt not found"),
         Err(error) => internal_error(&state, error),
@@ -203,12 +229,11 @@ pub async fn vote_init_json(
     peer: crate::http::PeerAddr,
     axum::Json(request): axum::Json<polls_core::domain::VoteInitRequest>,
 ) -> Response {
-    let ip = crate::http::client_key(
-        &headers,
-        peer.0,
-        state.app.config.trusted_proxy_hops,
-    );
-    if let Err(limited) = state.limits.check(polls_core::ratelimit::Namespace::VoteInit, &ip) {
+    let ip = crate::http::client_key(&headers, peer.0, state.app.config.trusted_proxy_hops);
+    if let Err(limited) = state
+        .limits
+        .check(polls_core::ratelimit::Namespace::VoteInit, &ip)
+    {
         return crate::http::api_rate_limited(limited.retry_after);
     }
     let device = crate::http::header_str(&headers, "x-device-token");
@@ -226,7 +251,10 @@ pub async fn vote_init_json(
                     "transfer": Value::Null,
                 }),
             ),
-            polls_service::vote::VoteInitOutcome::Transfer { receipt_id, instructions } => {
+            polls_service::vote::VoteInitOutcome::Transfer {
+                receipt_id,
+                instructions,
+            } => {
                 let requested = polls_core::money::transfer_gross_up(BASE_AMOUNT_KOBO);
                 api_json(
                     StatusCode::OK,

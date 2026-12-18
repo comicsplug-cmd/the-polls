@@ -1,6 +1,7 @@
 /* Design tokens — one source of truth for colour, type and spacing.
    Every text pair is measured: ink/paper 15.9:1, muted/paper 7.6:1,
-   stamp/paper 5.3:1, line/paper 3.5:1 (UI boundaries), gold-bright/board 9.2:1. */
+   gold/paper 7.0:1, gold/wall 5.3:1, line/paper 3.5:1 (UI boundaries),
+   gold-bright/board 9.2:1. */
 :root {
   --wall: #d9dfcf;
   --wall-deep: #c8d0b8;
@@ -17,7 +18,7 @@
   --board: #06231a;
   --board-line: #2c5442;
   --board-muted: #c3d2c0;
-  --gold: #8a5a12;
+  --gold: #7a4e0d;
   --stamp: #9a5b00;
   --gold-rule: #c8871a;
   --gold-bright: #f0b84b;

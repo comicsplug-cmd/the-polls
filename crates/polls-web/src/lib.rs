@@ -24,7 +24,10 @@ pub fn build_router(state: WebState) -> Router {
         .route("/election/{slug}", get(routes::public::election))
         .route("/find", get(routes::public::find))
         .route("/receipt/{id}", get(routes::public::receipt))
-        .route("/receipt/{id}/fragment", get(routes::public::receipt_fragment))
+        .route(
+            "/receipt/{id}/fragment",
+            get(routes::public::receipt_fragment),
+        )
         .route("/method", get(routes::public::method))
         .route("/privacy", get(routes::public::privacy))
         .route("/terms", get(routes::public::terms))
@@ -32,7 +35,10 @@ pub fn build_router(state: WebState) -> Router {
         .route("/vote", post(routes::vote::submit))
         // Fragments refreshed by app.js
         .route("/partials/grid/{scope}", get(routes::partials::grid))
-        .route("/partials/tally/{slug}", get(routes::partials::tally_fragment))
+        .route(
+            "/partials/tally/{slug}",
+            get(routes::partials::tally_fragment),
+        )
         // Payments
         .route("/api/paystack/webhook", post(routes::payments::webhook))
         .route("/api/paystack/callback", get(routes::payments::callback))
@@ -53,15 +59,30 @@ pub fn build_router(state: WebState) -> Router {
         .route("/admin/login", post(routes::admin::login))
         .route("/admin/logout", post(routes::admin::logout))
         .route("/admin/settings", post(routes::admin::set_setting))
-        .route("/admin/elections/{slug}/roster", post(routes::admin::set_roster))
-        .route("/admin/elections/{slug}/close", post(routes::admin::close_election))
-        .route("/admin/elections/{slug}/reopen", post(routes::admin::reopen_election))
+        .route(
+            "/admin/elections/{slug}/roster",
+            post(routes::admin::set_roster),
+        )
+        .route(
+            "/admin/elections/{slug}/close",
+            post(routes::admin::close_election),
+        )
+        .route(
+            "/admin/elections/{slug}/reopen",
+            post(routes::admin::reopen_election),
+        )
         .route("/admin/refunds/retry", post(routes::admin::refund_retry))
         .route("/admin/refunds/check", post(routes::admin::refund_check))
-        .route("/admin/refunds/surplus", post(routes::admin::refund_surplus))
+        .route(
+            "/admin/refunds/surplus",
+            post(routes::admin::refund_surplus),
+        )
         .route("/admin/lookup", post(routes::admin::lookup))
         .route("/admin/accounts", post(routes::admin::create_account))
-        .route("/admin/accounts/{id}/active", post(routes::admin::set_account_active))
+        .route(
+            "/admin/accounts/{id}/active",
+            post(routes::admin::set_account_active),
+        )
         // Assets and metadata
         .route("/assets/app.css", get(routes::assets::app_css))
         .route("/assets/app.js", get(routes::assets::app_js))

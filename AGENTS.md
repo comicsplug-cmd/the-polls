@@ -1,8 +1,7 @@
 # The Polls — repository guide
 
-Paid mock-poll app, rewritten as a **single safe Rust binary** on AWS.
-`server/` and `web/` are the old TypeScript/Axum implementation and are pending
-removal; the new implementation lives in the Cargo workspace below.
+Paid mock-poll app, implemented as a **single safe Rust binary** (Axum + SQLite
++ Maud) deployed on AWS EC2 with Docker Compose and Caddy.
 
 ## Layout
 
@@ -10,14 +9,22 @@ removal; the new implementation lives in the Cargo workspace below.
 the-polls/
 ├── AGENTS.md            # this file — repo-wide rules
 ├── TASK_LIST.md         # rewrite task list and milestone status
+├── Dockerfile           # multi-stage single-binary image
+├── docker-compose.yml   # local stack (+ optional Caddy tls profile)
+├── docker-compose.prod.yml # EC2 production stack (app + Caddy, /data bind)
 ├── data/seed/           # election roster seed (embedded by polls-store)
 ├── crates/
 │   ├── polls-core/      # pure domain, config, crypto, money, rate limiter
 │   ├── polls-store/     # SQLite schema, migrations, repositories, backup
 │   ├── polls-service/   # Paystack, vote, settlement, refunds, workers, admin
 │   └── polls-web/       # Axum binary, Maud components, assets, routes
-├── deploy/              # legacy deploy files (to be replaced)
-└── docs/                # legacy docs (to be replaced)
+├── deploy/
+│   ├── Caddyfile        # HTTPS reverse proxy to app:8080
+│   ├── aws/             # CloudFormation (EC2 + EBS + EIP + S3) and notes
+│   ├── the-polls.service
+│   └── the-polls-backup*.service|timer
+├── scripts/backup.sh    # VACUUM INTO backup + optional S3 upload + retention
+└── docs/                # AWS deploy, operations, launch checklist, security
 ```
 
 ## Rules
@@ -29,14 +36,24 @@ the-polls/
   in `polls-store`, HTTP/pages in `polls-web`.
 - One route file per concern in `crates/polls-web/src/routes/`.
 - One component per folder in `crates/polls-web/src/components/`:
-  `mod.rs` (Maud view), `logic.rs` (pure helpers + tests), `types.rs`,
-  `styles.css`, optional `index.ts`-style entry not applicable in Rust.
+  `mod.rs` (Maud view), `logic.rs` (pure helpers + tests), `types.rs` where
+  needed, `styles.css`.
+- In Maud templates, non-void elements with no children must use `{}` (for
+  example `script src="..." {}` or `span class="dot" {}`), never the `;`
+  shorthand: `;` emits an unclosed tag, which breaks scripts, pills and SVG.
 - Shared CSS lives in `crates/polls-web/src/shared/styles/` and is concatenated
   with every component `styles.css` by `build.rs` into one embedded stylesheet.
 - CSP is strict: no inline scripts or styles. All JS is the embedded
-  `assets/app.js`; it is progressive enhancement only.
+  `assets/app.js`; it is progressive enhancement only. Never add inline event
+  handlers, `style="..."` attributes, or `<style>` blocks.
 - Payments are never trusted from the browser callback or webhook body; only
-  Paystack Verify is authoritative. Webhook HMAC uses the raw body.
+  Paystack Verify is authoritative. Webhook HMAC-SHA512 uses the raw body.
+- Secrets stay in the deployment environment; the admin console may only toggle
+  the 13 documented switches and never accepts or displays secrets.
+- The SQLite database is a single file on persistent local storage; run exactly
+  one process/container against it. Do not add horizontal scaling.
+- Deployment files (CloudFormation, Compose, Caddyfile, systemd) must keep
+  Caddy access logging off (Paystack references travel in the callback query).
 
 ## Validation
 
@@ -44,13 +61,13 @@ the-polls/
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-cargo build -p polls-web
+cargo build --release -p polls-web
 ```
 
 Run locally:
 
 ```sh
-set -a; . .env; set +a
+set -a; . ./.env; set +a
 cargo run -p polls-web
 ```
 

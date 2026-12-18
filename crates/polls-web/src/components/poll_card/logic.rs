@@ -17,7 +17,9 @@ pub fn status_class(state: PollState) -> &'static str {
     match state {
         PollState::Open => "status-pill status-open",
         PollState::Scheduled | PollState::CheckoutLocked => "status-pill",
-        PollState::Closed | PollState::ForceClosed | PollState::Excluded => "status-pill status-closed",
+        PollState::Closed | PollState::ForceClosed | PollState::Excluded => {
+            "status-pill status-closed"
+        }
         PollState::RosterPending => "status-pill status-bad",
     }
 }
@@ -61,8 +63,14 @@ mod tests {
     #[test]
     fn candidate_summary_handles_counts() {
         assert!(candidate_summary(0).contains("being prepared"));
-        assert_eq!(candidate_summary(1), "1 candidate ticket in the current source list");
-        assert_eq!(candidate_summary(18), "18 candidate tickets in the current source list");
+        assert_eq!(
+            candidate_summary(1),
+            "1 candidate ticket in the current source list"
+        );
+        assert_eq!(
+            candidate_summary(18),
+            "18 candidate tickets in the current source list"
+        );
     }
 
     #[test]

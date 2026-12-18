@@ -1,6 +1,7 @@
 .git
 .gitignore
 .github
+.forgejo
 .env
 .env.*
 !.env.example
@@ -8,11 +9,8 @@ backups
 docs
 *.md
 !README.md
-server/target
-server/data
-web/node_modules
-web/.next
-web/out
+target
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
+data/*.sqlite*

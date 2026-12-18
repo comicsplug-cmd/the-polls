@@ -23,7 +23,10 @@ pub struct NewCheckout<'a> {
 }
 
 /// Insert a pending ballot and its payment row atomically.
-pub async fn create_checkout(pool: &SqlitePool, input: &NewCheckout<'_>) -> Result<i64, StoreError> {
+pub async fn create_checkout(
+    pool: &SqlitePool,
+    input: &NewCheckout<'_>,
+) -> Result<i64, StoreError> {
     let mut tx = pool.begin().await?;
     let ballot = sqlx::query(
         "INSERT INTO ballots(receipt_id,election_id,candidate_id,location,status,accepted_terms_version,accepted_terms_at,device_fingerprint,created_at) \
@@ -74,7 +77,11 @@ pub struct TransferDetailsInput<'a> {
     pub expires_at: Option<i64>,
 }
 
-pub async fn update_transfer_details(pool: &SqlitePool, reference: &str, details: &TransferDetailsInput<'_>) -> Result<(), StoreError> {
+pub async fn update_transfer_details(
+    pool: &SqlitePool,
+    reference: &str,
+    details: &TransferDetailsInput<'_>,
+) -> Result<(), StoreError> {
     sqlx::query(
         "UPDATE payments SET transfer_bank=?, transfer_account_name=?, transfer_account_number=?, transfer_expires_at=COALESCE(?, transfer_expires_at) WHERE reference=?",
     )
@@ -88,7 +95,11 @@ pub async fn update_transfer_details(pool: &SqlitePool, reference: &str, details
     Ok(())
 }
 
-pub async fn update_transfer_expiry(pool: &SqlitePool, reference: &str, expires_at: i64) -> Result<(), StoreError> {
+pub async fn update_transfer_expiry(
+    pool: &SqlitePool,
+    reference: &str,
+    expires_at: i64,
+) -> Result<(), StoreError> {
     sqlx::query("UPDATE payments SET transfer_expires_at=? WHERE reference=?")
         .bind(expires_at)
         .bind(reference)
@@ -112,7 +123,10 @@ pub struct ReceiptRecord {
     pub transfer_expires_at: Option<i64>,
 }
 
-pub async fn find_receipt(pool: &SqlitePool, lookup: &str) -> Result<Option<ReceiptRecord>, StoreError> {
+pub async fn find_receipt(
+    pool: &SqlitePool,
+    lookup: &str,
+) -> Result<Option<ReceiptRecord>, StoreError> {
     #[derive(FromRow)]
     struct Row {
         receipt_id: String,
@@ -153,7 +167,10 @@ pub async fn find_receipt(pool: &SqlitePool, lookup: &str) -> Result<Option<Rece
     }))
 }
 
-pub async fn receipt_id_for_reference(pool: &SqlitePool, reference: &str) -> Result<Option<String>, StoreError> {
+pub async fn receipt_id_for_reference(
+    pool: &SqlitePool,
+    reference: &str,
+) -> Result<Option<String>, StoreError> {
     let id = sqlx::query_scalar(
         "SELECT b.receipt_id FROM payments p JOIN ballots b ON b.id=p.ballot_id WHERE p.reference=?",
     )
@@ -175,31 +192,53 @@ pub struct SettlementRecord {
     pub created_at: i64,
 }
 
-pub async fn get_settlement_record(pool: &SqlitePool, reference: &str) -> Result<Option<SettlementRecord>, StoreError> {
-    let row: Option<(i64, i64, String, i64, i64, String, Option<i64>, i64)> = sqlx::query_as(
+type SettlementRow = (i64, i64, String, i64, i64, String, Option<i64>, i64);
+
+pub async fn get_settlement_record(
+    pool: &SqlitePool,
+    reference: &str,
+) -> Result<Option<SettlementRecord>, StoreError> {
+    let row: Option<SettlementRow> = sqlx::query_as(
         "SELECT b.id, b.election_id, b.status, p.base_amount_kobo, p.requested_amount_kobo, p.channel, p.transfer_expires_at, b.created_at \
          FROM payments p JOIN ballots b ON b.id=p.ballot_id WHERE p.reference=?",
     )
     .bind(reference)
     .fetch_optional(pool)
     .await?;
-    Ok(row.and_then(|(ballot_id, election_id, status, base, requested, channel, transfer_expires_at, created_at)| {
-        Some(SettlementRecord {
+    Ok(row.and_then(
+        |(
             ballot_id,
             election_id,
-            status: BallotStatus::parse(&status)?,
-            base_amount_kobo: base,
-            requested_amount_kobo: requested,
-            channel: channel.parse().ok()?,
+            status,
+            base,
+            requested,
+            channel,
             transfer_expires_at,
             created_at,
-        })
-    }))
+        )| {
+            Some(SettlementRecord {
+                ballot_id,
+                election_id,
+                status: BallotStatus::parse(&status)?,
+                base_amount_kobo: base,
+                requested_amount_kobo: requested,
+                channel: channel.parse().ok()?,
+                transfer_expires_at,
+                created_at,
+            })
+        },
+    ))
 }
 
 /// Take exclusive ownership of verification. A stale claim (crashed worker)
 /// becomes reclaimable after `reclaim_before` (now - 120s).
-pub async fn claim_for_verify(pool: &SqlitePool, ballot_id: i64, claim_id: &str, now: i64, reclaim_before: i64) -> Result<bool, StoreError> {
+pub async fn claim_for_verify(
+    pool: &SqlitePool,
+    ballot_id: i64,
+    claim_id: &str,
+    now: i64,
+    reclaim_before: i64,
+) -> Result<bool, StoreError> {
     let result = sqlx::query(
         "UPDATE ballots SET status='verifying', verify_claim_id=?, verify_claim_at=?, verify_attempts=verify_attempts+1 \
          WHERE id=? AND (status='pending' OR (status IN ('verifying','abandoned') AND (verify_claim_at IS NULL OR verify_claim_at <= ?)))",
@@ -215,7 +254,12 @@ pub async fn claim_for_verify(pool: &SqlitePool, ballot_id: i64, claim_id: &str,
 
 /// Release a claim after a transient provider failure, restoring `restore` so
 /// reconciliation can retry without leaving the ballot stuck in `verifying`.
-pub async fn release_verify_claim(pool: &SqlitePool, ballot_id: i64, claim_id: &str, restore: BallotStatus) -> Result<bool, StoreError> {
+pub async fn release_verify_claim(
+    pool: &SqlitePool,
+    ballot_id: i64,
+    claim_id: &str,
+    restore: BallotStatus,
+) -> Result<bool, StoreError> {
     let result = sqlx::query(
         "UPDATE ballots SET status=?, verify_claim_id=NULL, verify_claim_at=NULL WHERE id=? AND status='verifying' AND verify_claim_id=?",
     )
@@ -227,7 +271,11 @@ pub async fn release_verify_claim(pool: &SqlitePool, ballot_id: i64, claim_id: &
     Ok(result.rows_affected() == 1)
 }
 
-pub async fn abandon_from_verify(pool: &SqlitePool, ballot_id: i64, claim_id: &str) -> Result<bool, StoreError> {
+pub async fn abandon_from_verify(
+    pool: &SqlitePool,
+    ballot_id: i64,
+    claim_id: &str,
+) -> Result<bool, StoreError> {
     let result = sqlx::query(
         "UPDATE ballots SET status='abandoned', verify_claim_id=NULL, verify_claim_at=NULL WHERE id=? AND status='verifying' AND verify_claim_id=?",
     )
@@ -268,22 +316,29 @@ pub enum ApplySettlement {
 /// Apply the settlement outcome atomically: dedupe the webhook event, take the
 /// card lock only for a payment that can count, update the payment, and move
 /// the ballot from `verifying` to `counted` or `refund_pending`.
-pub async fn apply_settlement(pool: &SqlitePool, input: &SettlementInput) -> Result<ApplySettlement, StoreError> {
+pub async fn apply_settlement(
+    pool: &SqlitePool,
+    input: &SettlementInput,
+) -> Result<ApplySettlement, StoreError> {
     let mut tx = pool.begin().await?;
     if let Some((key, event_type)) = &input.event {
-        let inserted = sqlx::query("INSERT OR IGNORE INTO webhook_events(event_key,event_type,received_at) VALUES(?,?,?)")
-            .bind(key)
-            .bind(event_type)
-            .bind(input.now)
-            .execute(&mut *tx)
-            .await?;
+        let inserted = sqlx::query(
+            "INSERT OR IGNORE INTO webhook_events(event_key,event_type,received_at) VALUES(?,?,?)",
+        )
+        .bind(key)
+        .bind(event_type)
+        .bind(input.now)
+        .execute(&mut *tx)
+        .await?;
         if inserted.rows_affected() == 0 {
             return Ok(ApplySettlement::DuplicateEvent);
         }
     }
 
     let mut duplicate_card = false;
-    if input.base_ok && let Some((election_id, fingerprint)) = &input.card_lock {
+    if input.base_ok
+        && let Some((election_id, fingerprint)) = &input.card_lock
+    {
         let inserted = sqlx::query(
             "INSERT OR IGNORE INTO card_locks(election_id,card_fingerprint,ballot_id,created_at) VALUES(?,?,?,?)",
         )
@@ -310,9 +365,17 @@ pub async fn apply_settlement(pool: &SqlitePool, input: &SettlementInput) -> Res
     .execute(&mut *tx)
     .await?;
 
-    let status = if counted { BallotStatus::Counted } else { BallotStatus::RefundPending };
+    let status = if counted {
+        BallotStatus::Counted
+    } else {
+        BallotStatus::RefundPending
+    };
     let counted_at = counted.then_some(input.now);
-    let vote_code = if counted { input.vote_code.as_deref() } else { None };
+    let vote_code = if counted {
+        input.vote_code.as_deref()
+    } else {
+        None
+    };
     let applied = sqlx::query(
         "UPDATE ballots SET status=?, counted_at=?, vote_code=?, verify_claim_id=NULL, verify_claim_at=NULL, verify_attempts=0 \
          WHERE id=? AND status='verifying' AND verify_claim_id=?",
@@ -329,7 +392,11 @@ pub async fn apply_settlement(pool: &SqlitePool, input: &SettlementInput) -> Res
         return Ok(ApplySettlement::ClaimLost);
     }
     tx.commit().await?;
-    Ok(if counted { ApplySettlement::Counted } else { ApplySettlement::RefundPending })
+    Ok(if counted {
+        ApplySettlement::Counted
+    } else {
+        ApplySettlement::RefundPending
+    })
 }
 
 /// Mark a ballot abandoned when Paystack reports a failed/abandoned/reversed
@@ -355,7 +422,10 @@ pub struct PendingPaymentRow {
 
 /// Pending/verifying payments old enough to re-check, including expired ones
 /// so the worker can abandon them.
-pub async fn pending_for_reconciliation(pool: &SqlitePool, older_than: i64) -> Result<Vec<PendingPaymentRow>, StoreError> {
+pub async fn pending_for_reconciliation(
+    pool: &SqlitePool,
+    older_than: i64,
+) -> Result<Vec<PendingPaymentRow>, StoreError> {
     let rows: Vec<(String, i64, String, i64, Option<i64>)> = sqlx::query_as(
         "SELECT p.reference, b.id, b.status, b.created_at, p.transfer_expires_at \
          FROM payments p JOIN ballots b ON b.id=p.ballot_id \
@@ -367,21 +437,27 @@ pub async fn pending_for_reconciliation(pool: &SqlitePool, older_than: i64) -> R
     .await?;
     Ok(rows
         .into_iter()
-        .filter_map(|(reference, ballot_id, status, created_at, transfer_expires_at)| {
-            Some(PendingPaymentRow {
-                reference,
-                ballot_id,
-                status: BallotStatus::parse(&status)?,
-                created_at,
-                transfer_expires_at,
-            })
-        })
+        .filter_map(
+            |(reference, ballot_id, status, created_at, transfer_expires_at)| {
+                Some(PendingPaymentRow {
+                    reference,
+                    ballot_id,
+                    status: BallotStatus::parse(&status)?,
+                    created_at,
+                    transfer_expires_at,
+                })
+            },
+        )
         .collect())
 }
 
 /// Abandon pending or stale-verifying ballots whose checkout expired: card
 /// checkouts expire after one hour; transfers expire at their account expiry.
-pub async fn expire_stale_ballots(pool: &SqlitePool, now: i64, card_expiry_seconds: i64) -> Result<u64, StoreError> {
+pub async fn expire_stale_ballots(
+    pool: &SqlitePool,
+    now: i64,
+    card_expiry_seconds: i64,
+) -> Result<u64, StoreError> {
     let card_cutoff = now - card_expiry_seconds;
     let stale_claim_before = now - 120;
     let result = sqlx::query(
@@ -406,21 +482,29 @@ pub async fn health_counts(pool: &SqlitePool, now: i64) -> Result<(i64, i64), St
     .bind(now - 900)
     .fetch_one(pool)
     .await?;
-    let attention: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM ballots WHERE status='refund_failed'")
-        .fetch_one(pool)
-        .await?;
+    let attention: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM ballots WHERE status='refund_failed'")
+            .fetch_one(pool)
+            .await?;
     Ok((stuck, attention))
 }
 
 /// Record a webhook event key. Returns true when this is the first time the
 /// event was seen (caller should process it), false for a duplicate.
-pub async fn record_webhook_event(pool: &SqlitePool, event_key: &str, event_type: &str, now: i64) -> Result<bool, StoreError> {
-    let inserted = sqlx::query("INSERT OR IGNORE INTO webhook_events(event_key,event_type,received_at) VALUES(?,?,?)")
-        .bind(event_key)
-        .bind(event_type)
-        .bind(now)
-        .execute(pool)
-        .await?;
+pub async fn record_webhook_event(
+    pool: &SqlitePool,
+    event_key: &str,
+    event_type: &str,
+    now: i64,
+) -> Result<bool, StoreError> {
+    let inserted = sqlx::query(
+        "INSERT OR IGNORE INTO webhook_events(event_key,event_type,received_at) VALUES(?,?,?)",
+    )
+    .bind(event_key)
+    .bind(event_type)
+    .bind(now)
+    .execute(pool)
+    .await?;
     Ok(inserted.rows_affected() == 1)
 }
 
@@ -433,12 +517,14 @@ pub async fn handle_transfer_rejected(
     now: i64,
 ) -> Result<(), StoreError> {
     let mut tx = pool.begin().await?;
-    let inserted = sqlx::query("INSERT OR IGNORE INTO webhook_events(event_key,event_type,received_at) VALUES(?,?,?)")
-        .bind(event_key)
-        .bind(event_type)
-        .bind(now)
-        .execute(&mut *tx)
-        .await?;
+    let inserted = sqlx::query(
+        "INSERT OR IGNORE INTO webhook_events(event_key,event_type,received_at) VALUES(?,?,?)",
+    )
+    .bind(event_key)
+    .bind(event_type)
+    .bind(now)
+    .execute(&mut *tx)
+    .await?;
     if inserted.rows_affected() == 1 {
         sqlx::query(
             "UPDATE ballots SET status='abandoned', verify_claim_id=NULL, verify_claim_at=NULL \
@@ -453,10 +539,14 @@ pub async fn handle_transfer_rejected(
 }
 
 /// Resolve a receipt id to its ballot id and current status.
-pub async fn get_ballot_by_receipt(pool: &SqlitePool, receipt_id: &str) -> Result<Option<(i64, BallotStatus)>, StoreError> {
-    let row: Option<(i64, String)> = sqlx::query_as("SELECT id, status FROM ballots WHERE receipt_id=?")
-        .bind(receipt_id)
-        .fetch_optional(pool)
-        .await?;
+pub async fn get_ballot_by_receipt(
+    pool: &SqlitePool,
+    receipt_id: &str,
+) -> Result<Option<(i64, BallotStatus)>, StoreError> {
+    let row: Option<(i64, String)> =
+        sqlx::query_as("SELECT id, status FROM ballots WHERE receipt_id=?")
+            .bind(receipt_id)
+            .fetch_optional(pool)
+            .await?;
     Ok(row.and_then(|(id, status)| Some((id, BallotStatus::parse(&status)?))))
 }

@@ -1,0 +1,21 @@
+[Unit]
+Description=The Polls nightly database backup to S3
+Documentation=https://codeberg.org/comicsplug-cmd/the-polls
+After=network-online.target the-polls.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=polls
+Group=polls
+EnvironmentFile=/etc/the-polls/backup.env
+ExecStart=/opt/the-polls/scripts/backup.sh
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/the-polls
+UMask=0077

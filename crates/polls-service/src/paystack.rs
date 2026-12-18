@@ -86,10 +86,9 @@ fn message_from_body(body: &Value, fallback: &str) -> String {
 async fn read_json(response: reqwest::Response) -> Result<(bool, Value), PaystackError> {
     let success = response.status().is_success();
     let status_code = response.status();
-    let body: Value = response
-        .json()
-        .await
-        .map_err(|e| PaystackError::Transport(format!("provider returned unreadable response: {e}")))?;
+    let body: Value = response.json().await.map_err(|e| {
+        PaystackError::Transport(format!("provider returned unreadable response: {e}"))
+    })?;
     if !success {
         return Err(PaystackError::Rejected(message_from_body(
             &body,
@@ -117,7 +116,10 @@ pub async fn initialize_card(
         "callback_url": callback_url,
     });
     let response = http
-        .post(format!("{}/transaction/initialize", base.trim_end_matches('/')))
+        .post(format!(
+            "{}/transaction/initialize",
+            base.trim_end_matches('/')
+        ))
         .bearer_auth(secret)
         .json(&payload)
         .send()
@@ -127,9 +129,15 @@ pub async fn initialize_card(
     let envelope: Envelope<InitData> = serde_json::from_value(body)
         .map_err(|e| PaystackError::Transport(format!("invalid provider response: {e}")))?;
     if !envelope.status {
-        return Err(PaystackError::Rejected(envelope.message.unwrap_or_else(|| "provider rejected checkout".into())));
+        return Err(PaystackError::Rejected(
+            envelope
+                .message
+                .unwrap_or_else(|| "provider rejected checkout".into()),
+        ));
     }
-    envelope.data.ok_or_else(|| PaystackError::Transport("provider response had no data".into()))
+    envelope
+        .data
+        .ok_or_else(|| PaystackError::Transport("provider response had no data".into()))
 }
 
 pub async fn charge_transfer(
@@ -159,9 +167,15 @@ pub async fn charge_transfer(
     let envelope: Envelope<InitData> = serde_json::from_value(body)
         .map_err(|e| PaystackError::Transport(format!("invalid provider response: {e}")))?;
     if !envelope.status {
-        return Err(PaystackError::Rejected(envelope.message.unwrap_or_else(|| "provider rejected transfer".into())));
+        return Err(PaystackError::Rejected(
+            envelope
+                .message
+                .unwrap_or_else(|| "provider rejected transfer".into()),
+        ));
     }
-    envelope.data.ok_or_else(|| PaystackError::Transport("provider response had no data".into()))
+    envelope
+        .data
+        .ok_or_else(|| PaystackError::Transport("provider response had no data".into()))
 }
 
 pub async fn verify_transaction(
@@ -171,7 +185,11 @@ pub async fn verify_transaction(
     reference: &str,
 ) -> Result<VerifiedTransaction, PaystackError> {
     let response = http
-        .get(format!("{}/transaction/verify/{}", base.trim_end_matches('/'), reference))
+        .get(format!(
+            "{}/transaction/verify/{}",
+            base.trim_end_matches('/'),
+            reference
+        ))
         .bearer_auth(secret)
         .send()
         .await
@@ -180,9 +198,15 @@ pub async fn verify_transaction(
     let envelope: Envelope<VerifiedTransaction> = serde_json::from_value(body)
         .map_err(|e| PaystackError::Transport(format!("invalid provider response: {e}")))?;
     if !envelope.status {
-        return Err(PaystackError::Rejected(envelope.message.unwrap_or_else(|| "verification failed".into())));
+        return Err(PaystackError::Rejected(
+            envelope
+                .message
+                .unwrap_or_else(|| "verification failed".into()),
+        ));
     }
-    envelope.data.ok_or_else(|| PaystackError::Transport("provider response had no data".into()))
+    envelope
+        .data
+        .ok_or_else(|| PaystackError::Transport("provider response had no data".into()))
 }
 
 pub async fn request_refund(
@@ -212,7 +236,9 @@ pub async fn request_refund(
     let envelope: Envelope<Value> = serde_json::from_value(body)
         .map_err(|e| PaystackError::Transport(format!("invalid provider response: {e}")))?;
     if !envelope.status {
-        return Err(PaystackError::Rejected(envelope.message.unwrap_or_else(|| "refund rejected".into())));
+        return Err(PaystackError::Rejected(
+            envelope.message.unwrap_or_else(|| "refund rejected".into()),
+        ));
     }
     let status = envelope
         .data
@@ -233,23 +259,28 @@ pub async fn fetch_refund(
     refund_reference: &str,
 ) -> Result<Option<String>, PaystackError> {
     let response = http
-        .get(format!("{}/refund?reference={}", base.trim_end_matches('/'), refund_reference))
+        .get(format!(
+            "{}/refund?reference={}",
+            base.trim_end_matches('/'),
+            refund_reference
+        ))
         .bearer_auth(secret)
         .send()
         .await
         .map_err(|e| PaystackError::Transport(format!("could not reach payment provider: {e}")))?;
     let (_, body) = read_json(response).await?;
     if body.get("status").and_then(Value::as_bool) == Some(false) {
-        return Err(PaystackError::Rejected(message_from_body(&body, "refund lookup failed")));
+        return Err(PaystackError::Rejected(message_from_body(
+            &body,
+            "refund lookup failed",
+        )));
     }
-    let data = body
-        .get("data")
-        .and_then(|data| {
-            data.as_array()
-                .and_then(|items| items.first())
-                .cloned()
-                .or_else(|| data.is_object().then(|| data.clone()))
-        });
+    let data = body.get("data").and_then(|data| {
+        data.as_array()
+            .and_then(|items| items.first())
+            .cloned()
+            .or_else(|| data.is_object().then(|| data.clone()))
+    });
     Ok(data.and_then(|d| d.get("status").and_then(Value::as_str).map(str::to_owned)))
 }
 
@@ -272,7 +303,10 @@ mod tests {
     fn normalizes_provider_statuses() {
         assert_eq!(normalize_refund_status("processed"), "processed");
         assert_eq!(normalize_refund_status("SUCCESS"), "processed");
-        assert_eq!(normalize_refund_status("needs-attention"), "needs_attention");
+        assert_eq!(
+            normalize_refund_status("needs-attention"),
+            "needs_attention"
+        );
         assert_eq!(normalize_refund_status("rejected"), "failed");
         assert_eq!(normalize_refund_status("processing"), "processing");
         assert_eq!(normalize_refund_status("queued"), "pending");

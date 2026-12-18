@@ -16,7 +16,9 @@ use tracing_subscriber::EnvFilter;
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")))
+        .with_env_filter(
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
+        )
         .with_target(false)
         .init();
 
@@ -24,7 +26,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     match args.next().as_deref() {
         Some("--hash-password") => return hash_password_command(),
         Some("--backup") => {
-            let destination = args.next().ok_or("usage: the-polls --backup <destination.sqlite>")?;
+            let destination = args
+                .next()
+                .ok_or("usage: the-polls --backup <destination.sqlite>")?;
             return backup_command(&destination).await;
         }
         Some(other) => {
@@ -57,9 +61,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let address: SocketAddr = config.bind.parse()?;
     let listener = tokio::net::TcpListener::bind(address).await?;
     tracing::info!("The Polls listening on http://{address}");
-    axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>())
-        .with_graceful_shutdown(shutdown_signal())
-        .await?;
+    axum::serve(
+        listener,
+        router.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown_signal())
+    .await?;
     Ok(())
 }
 
@@ -77,6 +84,11 @@ fn hash_password_command() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 async fn backup_command(destination: &str) -> Result<(), Box<dyn std::error::Error>> {
+    if let Some(parent) = std::path::Path::new(destination).parent()
+        && !parent.as_os_str().is_empty()
+    {
+        std::fs::create_dir_all(parent)?;
+    }
     let config = Config::from_env();
     let db = polls_store::connect(&config.database_url).await?;
     polls_store::backup_database(&db, destination).await?;
@@ -86,7 +98,9 @@ async fn backup_command(destination: &str) -> Result<(), Box<dyn std::error::Err
 
 async fn shutdown_signal() {
     let ctrl_c = async {
-        tokio::signal::ctrl_c().await.expect("install Ctrl+C handler");
+        tokio::signal::ctrl_c()
+            .await
+            .expect("install Ctrl+C handler");
     };
     #[cfg(unix)]
     let terminate = async {

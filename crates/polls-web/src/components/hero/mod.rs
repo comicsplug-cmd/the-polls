@@ -27,7 +27,7 @@ pub fn render(data: &HeroData<'_>) -> Html {
             }
             aside class="hero-note" aria-label="Poll window" {
                 span class="note-index" { "2026 / 27" }
-                div class="note-rule";
+                div class="note-rule" {}
                 p class="eyebrow" { (data.window_eyebrow) }
                 strong { (data.window_line_1) br; (data.window_line_2) }
                 span class="note-year" { "WEST AFRICA TIME" }

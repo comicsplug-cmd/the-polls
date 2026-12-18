@@ -8,8 +8,8 @@ use polls_service::vote::{VoteInitOutcome, init_vote};
 use serde::Deserialize;
 
 use crate::http::{
-    client_key, device_cookie, device_token, html_error_with_link, html_rate_limited, internal_error,
-    redirect,
+    client_key, device_cookie, device_token, html_error_with_link, html_rate_limited,
+    internal_error, redirect,
 };
 use crate::routes::public::render_election_with_status;
 use crate::state::WebState;
@@ -43,31 +43,51 @@ pub async fn submit(
     let channel: Channel = match form.channel.parse() {
         Ok(channel) => channel,
         Err(message) => {
-            return match render_election_with_status(&state, &form.election, Some(message), StatusCode::BAD_REQUEST).await {
+            return match render_election_with_status(
+                &state,
+                &form.election,
+                Some(message),
+                StatusCode::BAD_REQUEST,
+            )
+            .await
+            {
                 Ok(response) => response,
                 Err(error) => internal_error(&state, error),
             };
         }
     };
-    let nonempty = |value: Option<String>| value.map(|v| v.trim().to_owned()).filter(|v| !v.is_empty());
+    let nonempty =
+        |value: Option<String>| value.map(|v| v.trim().to_owned()).filter(|v| !v.is_empty());
     let request = VoteInitRequest {
         election: form.election.clone(),
         candidate_party: form.candidate_party,
         country_code: nonempty(form.country_code),
         state_code: nonempty(form.state_code),
-        accepted_terms: matches!(form.accepted_terms.as_deref(), Some("1" | "true" | "on" | "yes")),
+        accepted_terms: matches!(
+            form.accepted_terms.as_deref(),
+            Some("1" | "true" | "on" | "yes")
+        ),
         terms_version: form.terms_version,
         channel,
     };
     let outcome = init_vote(&state.app, &request, Some(&token)).await;
     match outcome {
-        Ok(VoteInitOutcome::CardRedirect { url, .. }) => with_device_cookie(redirect(&url), &token, new_token, state.app.config.cookie_secure),
-        Ok(VoteInitOutcome::Transfer { receipt_id, .. }) => {
-            with_device_cookie(redirect(&format!("/receipt/{receipt_id}")), &token, new_token, state.app.config.cookie_secure)
-        }
+        Ok(VoteInitOutcome::CardRedirect { url, .. }) => with_device_cookie(
+            redirect(&url),
+            &token,
+            new_token,
+            state.app.config.cookie_secure,
+        ),
+        Ok(VoteInitOutcome::Transfer { receipt_id, .. }) => with_device_cookie(
+            redirect(&format!("/receipt/{receipt_id}")),
+            &token,
+            new_token,
+            state.app.config.cookie_secure,
+        ),
         Err(error) => {
             use polls_service::ServiceError;
-            let status = StatusCode::from_u16(error.http_status()).unwrap_or(StatusCode::BAD_REQUEST);
+            let status =
+                StatusCode::from_u16(error.http_status()).unwrap_or(StatusCode::BAD_REQUEST);
             match error {
                 ServiceError::NotFound(message) => html_error_with_link(
                     &state,
@@ -80,7 +100,14 @@ pub async fn submit(
                 ServiceError::Store(_) | ServiceError::Internal(_) => internal_error(&state, error),
                 other => {
                     let message = other.to_string();
-                    match render_election_with_status(&state, &form.election, Some(&message), status).await {
+                    match render_election_with_status(
+                        &state,
+                        &form.election,
+                        Some(&message),
+                        status,
+                    )
+                    .await
+                    {
                         Ok(response) => response,
                         Err(error) => internal_error(&state, error),
                     }
@@ -90,10 +117,13 @@ pub async fn submit(
     }
 }
 
-fn with_device_cookie(mut response: Response, token: &str, new_token: bool, secure: bool) -> Response {
-    if new_token
-        && let Ok(value) = header::HeaderValue::from_str(&device_cookie(token, secure))
-    {
+fn with_device_cookie(
+    mut response: Response,
+    token: &str,
+    new_token: bool,
+    secure: bool,
+) -> Response {
+    if new_token && let Ok(value) = header::HeaderValue::from_str(&device_cookie(token, secure)) {
         response.headers_mut().insert(header::SET_COOKIE, value);
     }
     response
