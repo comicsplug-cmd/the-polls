@@ -63,7 +63,6 @@ fn session_key(app: &App) -> Result<&str, ServiceError> {
 /// verification, even for an unknown or disabled username, so timing does not
 /// reveal whether an account exists.
 pub async fn login(app: &App, username: &str, password: &str) -> Result<LoginResult, ServiceError> {
-    let key = session_key(app)?;
     let username = username.trim();
     let account = admin::find_admin_by_username(&app.db, username).await?;
     let verified = match &account {
@@ -83,6 +82,13 @@ pub async fn login(app: &App, username: &str, password: &str) -> Result<LoginRes
         return Err(ServiceError::Unauthorized("Invalid credentials".into()));
     };
 
+    issue_session(app, creds.id).await
+}
+
+/// Create a live admin session for an already-authenticated account. Shared by
+/// password sign-in and Google sign-in.
+pub(crate) async fn issue_session(app: &App, admin_id: i64) -> Result<LoginResult, ServiceError> {
+    let key = session_key(app)?;
     let now = now_unix();
     let token = random_hex::<32>();
     // The CSRF token is derived from the session token with the server key, so
@@ -92,14 +98,14 @@ pub async fn login(app: &App, username: &str, password: &str) -> Result<LoginRes
     let token_hash = hmac256_hex(key, &token);
     let csrf_hash = hmac256_hex(key, &csrf_token);
     let expires_at = now + SESSION_HOURS * 3_600;
-    admin::create_session(&app.db, &token_hash, creds.id, &csrf_hash, expires_at, now).await?;
-    if let Err(error) = admin::touch_last_login(&app.db, creds.id, now).await {
+    admin::create_session(&app.db, &token_hash, admin_id, &csrf_hash, expires_at, now).await?;
+    if let Err(error) = admin::touch_last_login(&app.db, admin_id, now).await {
         tracing::warn!(%error, "could not update last login time");
     }
     Ok(LoginResult {
         token,
         csrf_token,
-        admin_id: creds.id,
+        admin_id,
     })
 }
 
@@ -176,7 +182,7 @@ pub async fn set_setting(
     if !TOGGLE_KEYS.contains(&key) {
         return Err(ServiceError::Validation("Unknown setting".into()));
     }
-    if key == "demo_mode" && enabled && app.config.paystack_key_mode() == "live" {
+    if key == "demo_mode" && enabled && app.effective_config().await.paystack_key_mode() == "live" {
         return Err(ServiceError::Validation(
             "Test mode requires a Paystack test key; it cannot be enabled with a live key".into(),
         ));
@@ -396,4 +402,24 @@ pub async fn ballot_for_receipt(
 pub fn csrf_token_for(app: &App, token: &str) -> Result<String, ServiceError> {
     let key = session_key(app)?;
     Ok(hmac256_hex(key, &format!("csrf:{token}")))
+}
+
+/// Bulk roster sign-off for one race family. `kind` is the console filter key
+/// (president, governor, senate, house, assembly, or all).
+pub async fn set_roster_bulk(
+    app: &App,
+    session: &SessionRow,
+    kind: &str,
+    status: RosterStatus,
+) -> Result<u64, ServiceError> {
+    let pattern: Option<&str> = match kind {
+        "all" => None,
+        "president" => Some("president%"),
+        "governor" => Some("%-governor-%"),
+        "senate" => Some("senate-%"),
+        "house" => Some("house-%"),
+        "assembly" => Some("assembly-%"),
+        _ => return Err(ServiceError::Validation("Unknown race family".into())),
+    };
+    Ok(admin::set_roster_bulk(&app.db, status, pattern, session.admin_id, now_unix()).await?)
 }

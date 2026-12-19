@@ -46,6 +46,9 @@ pub async fn seed_elections(pool: &SqlitePool) -> Result<(), StoreError> {
     let seed: Seed =
         serde_json::from_str(SEED_JSON).map_err(|e| StoreError::Seed(e.to_string()))?;
     let now = now_unix();
+    // One transaction for the whole roster keeps startup fast now that the
+    // seed covers every federal and state constituency.
+    let mut tx = pool.begin().await?;
     for election in seed.elections {
         let open_at = parse_rfc3339(&election.open_at)
             .ok_or_else(|| StoreError::Seed(format!("bad open_at for {}", election.slug)))?;
@@ -72,12 +75,12 @@ pub async fn seed_elections(pool: &SqlitePool) -> Result<(), StoreError> {
         .bind(&election.source_url)
         .bind(&election.source_label)
         .bind(now)
-        .execute(pool)
+        .execute(&mut *tx)
         .await?;
 
         let election_id: i64 = sqlx::query_scalar("SELECT id FROM elections WHERE slug=?")
             .bind(&election.slug)
-            .fetch_one(pool)
+            .fetch_one(&mut *tx)
             .await?;
 
         for candidate in election.candidates {
@@ -89,10 +92,11 @@ pub async fn seed_elections(pool: &SqlitePool) -> Result<(), StoreError> {
             .bind(&candidate.party)
             .bind(&candidate.name)
             .bind(&candidate.running_mate)
-            .execute(pool)
+            .execute(&mut *tx)
             .await?;
         }
     }
+    tx.commit().await?;
     Ok(())
 }
 

@@ -63,7 +63,7 @@ async fn seeds_elections_with_pending_rosters_and_preserves_operator_signoff() {
         .unwrap()
         .id;
     let all = elections::list_elections(&pool).await.unwrap();
-    assert_eq!(all.len(), 29);
+    assert_eq!(all.len(), 1479);
     assert!(
         all.iter()
             .all(|e| e.roster_status == RosterStatus::PendingQa)
@@ -640,7 +640,7 @@ async fn list_tallies_returns_every_election_keyed_by_slug() {
         .await
         .unwrap();
     let all = tallies::list_tallies(&pool).await.unwrap();
-    assert_eq!(all.len(), 29);
+    assert_eq!(all.len(), 1479);
     let (_, president_tally) = all
         .iter()
         .find(|(slug, _)| slug == "president-2027")

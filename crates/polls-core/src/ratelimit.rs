@@ -24,6 +24,7 @@ pub struct Policy {
 pub enum Namespace {
     VoteInit,
     AdminLogin,
+    AdminOAuth,
     CallbackIp,
     CallbackReference,
     ReceiptLookup,
@@ -34,6 +35,7 @@ impl Namespace {
         match self {
             Self::VoteInit => "vote_init",
             Self::AdminLogin => "admin_login",
+            Self::AdminOAuth => "admin_oauth",
             Self::CallbackIp => "callback_ip",
             Self::CallbackReference => "callback_ref",
             Self::ReceiptLookup => "receipt_lookup",
@@ -49,6 +51,11 @@ impl Namespace {
             },
             Self::AdminLogin => Policy {
                 max_hits: 5,
+                window: Duration::from_secs(600),
+                max_keys: 10_000,
+            },
+            Self::AdminOAuth => Policy {
+                max_hits: 20,
                 window: Duration::from_secs(600),
                 max_keys: 10_000,
             },

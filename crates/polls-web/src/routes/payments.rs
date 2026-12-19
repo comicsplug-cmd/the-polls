@@ -22,7 +22,8 @@ pub struct CallbackQuery {
 
 pub async fn webhook(State(state): State<WebState>, headers: HeaderMap, body: Bytes) -> Response {
     let app = &state.app;
-    let Some(secret) = app.config.paystack_secret.as_deref() else {
+    let effective = app.effective_config().await;
+    let Some(secret) = effective.paystack_secret.as_deref() else {
         return api_error(
             StatusCode::SERVICE_UNAVAILABLE,
             "not_configured",

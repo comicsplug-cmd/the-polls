@@ -21,7 +21,7 @@ use crate::http::{
     api_error, client_key, html_error_with_link, html_rate_limited, html_response, internal_error,
     page_response, redirect,
 };
-use crate::routes::data::{ElectionWithTally, load_all};
+use crate::routes::data::{ElectionWithTally, RaceKind, load_all};
 use crate::shared::format::{public_status_label, roster_label};
 use crate::shared::layout::{PageMeta, absolute_url, demo_banner};
 use crate::state::WebState;
@@ -62,6 +62,78 @@ pub fn poll_cards(items: &[ElectionWithTally], demo: bool) -> Html {
                 demo,
                 index,
             }))
+        }
+    }
+}
+
+fn race_status_note(item: &ElectionWithTally) -> String {
+    if item.election.roster_status != polls_core::domain::RosterStatus::Ready {
+        roster_label(item.election.roster_status).to_owned()
+    } else {
+        item.state.label().to_owned()
+    }
+}
+
+/// Grouped list of races (by state/region) with a client-side filter. Used for
+/// the Senate, House of Representatives and State House of Assembly sections.
+fn race_directory(
+    items: &[ElectionWithTally],
+    id: &str,
+    search_label: &str,
+    open_groups: bool,
+) -> Html {
+    let mut groups: std::collections::BTreeMap<String, Vec<&ElectionWithTally>> =
+        std::collections::BTreeMap::new();
+    for item in items {
+        groups
+            .entry(item.election.region.clone())
+            .or_default()
+            .push(item);
+    }
+    let total = items.len();
+    html! {
+        div class="race-directory" data-race-directory=(id) {
+            div class="race-directory-filter" {
+                label class="field-label" for=(format!("{id}-search")) { (search_label) }
+                input class="input" id=(format!("{id}-search")) type="search" data-race-filter=(id)
+                    placeholder="Search state, district or constituency" autocomplete="off";
+                p class="muted" data-race-count=(id) {
+                    (total) " " @if total == 1 { "race" } @else { "races" }
+                    " listed. Open your state to see its ballots."
+                }
+            }
+            @for (region, races) in &groups {
+                details class="race-state-group" data-race-group=(region.to_lowercase()) open[open_groups] {
+                    summary {
+                        span class="race-state-name" { (region) }
+                        span class="race-state-count" {
+                            (races.len()) " " @if races.len() == 1 { "race" } @else { "races" }
+                        }
+                    }
+                    ul class="race-list" {
+                        @for item in races {
+                            @let search = format!(
+                                "{} {} {}",
+                                item.election.title,
+                                item.election.region,
+                                item.election.slug
+                            )
+                            .to_lowercase();
+                            li class="race-list-item" data-race-row=(search) {
+                                a class="race-row" href=(format!("/election/{}", item.election.slug)) {
+                                    span class="race-row-main" {
+                                        span class="race-row-title" { (item.election.title) }
+                                        span class="race-row-meta" {
+                                            (item.tally.results.len()) " candidates · " (race_status_note(item))
+                                        }
+                                    }
+                                    span class="race-row-arrow" aria-hidden="true" { "→" }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -109,8 +181,20 @@ async fn home_inner(state: &WebState) -> Result<Response, polls_store::StoreErro
         .collect();
     let governorship: Vec<&ElectionWithTally> = items
         .iter()
-        .filter(|i| !i.election.slug.starts_with("president"))
+        .filter(|i| RaceKind::of(&i.election.slug) == RaceKind::Governorship)
         .collect();
+    let senate_count = items
+        .iter()
+        .filter(|i| RaceKind::of(&i.election.slug) == RaceKind::Senate)
+        .count();
+    let house_count = items
+        .iter()
+        .filter(|i| RaceKind::of(&i.election.slug) == RaceKind::House)
+        .count();
+    let assembly_count = items
+        .iter()
+        .filter(|i| RaceKind::of(&i.election.slug) == RaceKind::Assembly)
+        .count();
     let demo = effective.demo_active();
 
     let open_items: Vec<&ElectionWithTally> = items.iter().filter(|i| i.state.is_open()).collect();
@@ -207,19 +291,27 @@ async fn home_inner(state: &WebState) -> Result<Response, polls_store::StoreErro
                         h2 { "Federal elections" }
                     }
                     p class="heading-note" {
-                        "The national ballot, President first. Senate and House of Representatives races are grouped with it and will appear here as rosters are published."
+                        "The national ballot, President first. Every Senate and House of Representatives race has its own INEC-sourced ballot."
                     }
                 }
                 (grid_wrapper(&presidential_cards, demo, true, "home", None))
                 div class="race-group-rows" aria-label="More federal races" {
                     a class="race-group-row" href="/federal#senate" {
                         span { strong { "Senate" } small { "Senatorial district races" } }
-                        span class="mini-stamp" { "Roster not published" }
+                        @if senate_count > 0 {
+                            span class="mini-stamp is-open" { (senate_count) " races" }
+                        } @else {
+                            span class="mini-stamp" { "Roster not published" }
+                        }
                         span class="race-group-row-arrow" aria-hidden="true" { "→" }
                     }
                     a class="race-group-row" href="/federal#house" {
                         span { strong { "House of Representatives" } small { "Federal constituency races" } }
-                        span class="mini-stamp" { "Roster not published" }
+                        @if house_count > 0 {
+                            span class="mini-stamp is-open" { (house_count) " races" }
+                        } @else {
+                            span class="mini-stamp" { "Roster not published" }
+                        }
                         span class="race-group-row-arrow" aria-hidden="true" { "→" }
                     }
                 }
@@ -237,6 +329,15 @@ async fn home_inner(state: &WebState) -> Result<Response, polls_store::StoreErro
                     }
                 }
                 (state_finder::render(&governorship_finder, ""))
+                @if assembly_count > 0 {
+                    div class="race-group-rows" aria-label="State assembly races" {
+                        a class="race-group-row" href="/state#assembly" {
+                            span { strong { "State House of Assembly" } small { "State constituency races" } }
+                            span class="mini-stamp is-open" { (assembly_count) " races" }
+                            span class="race-group-row-arrow" aria-hidden="true" { "→" }
+                        }
+                    }
+                }
             }
         }
         section class="manifesto-wrap" {
@@ -262,7 +363,7 @@ async fn home_inner(state: &WebState) -> Result<Response, polls_store::StoreErro
     };
     let meta = PageMeta::new(
         "The Polls — Nigerian Mock Poll 2027",
-        "Independent Nigerian paid mock poll for the 2027 presidential and governorship elections. Follow live mock-poll counts and receipts. Not INEC, not an official election.",
+        "Independent Nigerian paid mock poll for the 2027 presidential, governorship, Senate, House of Representatives and State House of Assembly elections. Follow live mock-poll counts and receipts. Not INEC, not an official election.",
         "/",
     );
     Ok(page_response(state, StatusCode::OK, &meta, content))
@@ -278,14 +379,23 @@ pub async fn federal(State(state): State<WebState>) -> Response {
 async fn federal_inner(state: &WebState) -> Result<Response, polls_store::StoreError> {
     let (effective, _now, items) = load_all(&state.app).await?;
     let demo = effective.demo_active();
-    let presidential: Vec<ElectionWithTally> = items
-        .into_iter()
-        .filter(|item| item.election.slug.starts_with("president"))
-        .collect();
+    let mut presidential: Vec<ElectionWithTally> = Vec::new();
+    let mut senate: Vec<ElectionWithTally> = Vec::new();
+    let mut house: Vec<ElectionWithTally> = Vec::new();
+    for item in items {
+        match RaceKind::of(&item.election.slug) {
+            RaceKind::President => presidential.push(item),
+            RaceKind::Senate => senate.push(item),
+            RaceKind::House => house.push(item),
+            _ => {}
+        }
+    }
     let candidate_count = presidential
         .first()
         .map(|item| item.tally.results.len())
         .unwrap_or(0);
+    let senate_count = senate.len();
+    let house_count = house.len();
     let content = html! {
         (demo_banner(demo))
         section class="election-mast wrap" {
@@ -293,7 +403,7 @@ async fn federal_inner(state: &WebState) -> Result<Response, polls_store::StoreE
             p class="eyebrow" { "FEDERAL RACES · NATIONAL" }
             h1 { "Federal elections" }
             p class="election-subtitle" {
-                "The national ballot: President, Senate and House of Representatives. Only the presidential race has a published roster in this mock poll so far."
+                "The national ballot: President, Senate and House of Representatives. Every listed race has its own INEC-sourced roster and its own ballot."
             }
         }
         @if !presidential.is_empty() {
@@ -316,15 +426,22 @@ async fn federal_inner(state: &WebState) -> Result<Response, polls_store::StoreE
                     p class="eyebrow" { "FEDERAL · SENATE" }
                     h2 { "Senate" }
                 }
-            }
-            article class="race-group-card" {
-                div class="race-group-card-top" {
-                    span class="record-number" { "FEDERAL · SENATE" }
-                    span class="status-pill" { span class="status-dot" {} "Roster not published" }
+                @if senate_count > 0 {
+                    p class="heading-note" {
+                        (senate_count) " senatorial district races, grouped by state. Each ballot lists its own candidates."
+                    }
                 }
-                h3 { "Senate races are not on the ballot yet" }
-                p {
-                    "Senatorial district races will be listed here district by district, each with its own candidate tickets, once their rosters are published and checked. Nothing here can be voted on yet."
+            }
+            @if senate_count > 0 {
+                (race_directory(&senate, "senate", "Find your senatorial district", false))
+            } @else {
+                article class="race-group-card" {
+                    div class="race-group-card-top" {
+                        span class="record-number" { "FEDERAL · SENATE" }
+                        span class="status-pill" { span class="status-dot" {} "Roster not published" }
+                    }
+                    h3 { "Senate races are not on the ballot yet" }
+                    p { "Senatorial district races will be listed here once their rosters are published and checked." }
                 }
             }
         }
@@ -334,15 +451,22 @@ async fn federal_inner(state: &WebState) -> Result<Response, polls_store::StoreE
                     p class="eyebrow" { "FEDERAL · HOUSE OF REPRESENTATIVES" }
                     h2 { "House of Representatives" }
                 }
-            }
-            article class="race-group-card" {
-                div class="race-group-card-top" {
-                    span class="record-number" { "FEDERAL · HOUSE OF REPRESENTATIVES" }
-                    span class="status-pill" { span class="status-dot" {} "Roster not published" }
+                @if house_count > 0 {
+                    p class="heading-note" {
+                        (house_count) " federal constituency races, grouped by state. Each ballot lists its own candidates."
+                    }
                 }
-                h3 { "House races are not on the ballot yet" }
-                p {
-                    "Federal constituency races will be listed here constituency by constituency, each with its own candidate tickets, once their rosters are published and checked. Nothing here can be voted on yet."
+            }
+            @if house_count > 0 {
+                (race_directory(&house, "house", "Find your federal constituency", false))
+            } @else {
+                article class="race-group-card" {
+                    div class="race-group-card-top" {
+                        span class="record-number" { "FEDERAL · HOUSE OF REPRESENTATIVES" }
+                        span class="status-pill" { span class="status-dot" {} "Roster not published" }
+                    }
+                    h3 { "House races are not on the ballot yet" }
+                    p { "Federal constituency races will be listed here once their rosters are published and checked." }
                 }
             }
         }
@@ -371,13 +495,19 @@ async fn state_inner(
 ) -> Result<Response, polls_store::StoreError> {
     let (effective, _now, items) = load_all(&state.app).await?;
     let demo = effective.demo_active();
-    let governorship: Vec<ElectionWithTally> = items
-        .into_iter()
-        .filter(|item| !item.election.slug.starts_with("president"))
-        .collect();
+    let mut governorship: Vec<ElectionWithTally> = Vec::new();
+    let mut assembly: Vec<ElectionWithTally> = Vec::new();
+    for item in items {
+        match RaceKind::of(&item.election.slug) {
+            RaceKind::Governorship => governorship.push(item),
+            RaceKind::Assembly => assembly.push(item),
+            _ => {}
+        }
+    }
     let finder = finder_polls(&governorship);
     let q = query.q.unwrap_or_default();
     let governorship_count = governorship.len();
+    let assembly_count = assembly.len();
     let matched_slugs: Vec<String> = state_finder::logic::filter(&finder, &q)
         .into_iter()
         .map(|poll| poll.slug.clone())
@@ -386,6 +516,20 @@ async fn state_inner(
         .into_iter()
         .filter(|item| matched_slugs.contains(&item.election.slug))
         .collect();
+    let assembly_query = q.trim().to_lowercase();
+    let assembly_filtered: Vec<ElectionWithTally> = if assembly_query.is_empty() {
+        assembly
+    } else {
+        assembly
+            .into_iter()
+            .filter(|item| {
+                format!("{} {}", item.election.region, item.election.title)
+                    .to_lowercase()
+                    .contains(&assembly_query)
+            })
+            .collect()
+    };
+    let assembly_shown = assembly_filtered.len();
     let content = html! {
         (demo_banner(demo))
         section class="election-mast wrap" {
@@ -393,25 +537,7 @@ async fn state_inner(
             p class="eyebrow" { "STATE RACES" }
             h1 { "State elections" }
             p class="election-subtitle" {
-                "Governorship races state by state, with State House of Assembly races grouped here. Each ballot lists its own INEC roster, so the candidates differ from state to state."
-            }
-        }
-        section class="page-section wrap race-group-section" id="assembly" {
-            div class="section-heading" {
-                div {
-                    p class="eyebrow" { "STATE · STATE HOUSE OF ASSEMBLY" }
-                    h2 { "State House of Assembly" }
-                }
-            }
-            article class="race-group-card" {
-                div class="race-group-card-top" {
-                    span class="record-number" { "STATE · STATE HOUSE OF ASSEMBLY" }
-                    span class="status-pill" { span class="status-dot" {} "Roster not published" }
-                }
-                h3 { "State assembly races are not on the ballot yet" }
-                p {
-                    "State assembly races will be listed here state by state, each with its own candidate tickets, once their rosters are published and checked. Nothing here can be voted on yet."
-                }
+                "Governorship and State House of Assembly races state by state. Each ballot lists its own INEC roster, so the candidates differ from state to state."
             }
         }
         section class="page-section wrap" id="governorship-races" {
@@ -430,6 +556,37 @@ async fn state_inner(
             } @else {
                 (grid_wrapper(&filtered, demo, false, "state", Some(&q)))
             }
+        }
+        section class="page-section wrap race-group-section" id="assembly" {
+            div class="section-heading" {
+                div {
+                    p class="eyebrow" { "STATE · STATE HOUSE OF ASSEMBLY" }
+                    h2 { "State House of Assembly" }
+                }
+                @if assembly_count > 0 {
+                    p class="heading-note" {
+                        (assembly_count) " state constituency races, grouped by state. Each ballot lists its own candidates."
+                    }
+                }
+            }
+            @if assembly_count > 0 {
+                @if !assembly_query.is_empty() {
+                    p class="muted" {
+                        "Showing " (assembly_shown) " of " (assembly_count) " state assembly races matching “" (q.trim()) "”. "
+                        a class="text-link" href="/state#assembly" { "Show all" }
+                    }
+                }
+                (race_directory(&assembly_filtered, "assembly", "Find your state constituency", !assembly_query.is_empty()))
+            } @else {
+                article class="race-group-card" {
+                    div class="race-group-card-top" {
+                        span class="record-number" { "STATE · STATE HOUSE OF ASSEMBLY" }
+                        span class="status-pill" { span class="status-dot" {} "Roster not published" }
+                    }
+                    h3 { "State assembly races are not on the ballot yet" }
+                    p { "State assembly races will be listed here once their rosters are published and checked." }
+                }
+            }
             p class="source-note" {
                 "Anambra, Bayelsa, Edo, Ekiti, Imo, Kogi, Ondo and Osun hold off-cycle governorship elections and are not part of the 2027 general election. National Assembly races (Senate and House of Representatives) are grouped under Federal elections."
             }
@@ -437,7 +594,7 @@ async fn state_inner(
     };
     let meta = PageMeta::new(
         "State mock polls 2027",
-        "State races in this independent mock poll: governorship races state by state, with State House of Assembly races grouped here. Not INEC and not official elections.",
+        "State races in this independent mock poll: governorship races state by state and State House of Assembly constituencies. Not INEC and not official elections.",
         "/state",
     );
     Ok(page_response(state, StatusCode::OK, &meta, content))

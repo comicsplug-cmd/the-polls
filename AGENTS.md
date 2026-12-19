@@ -48,8 +48,18 @@ the-polls/
   handlers, `style="..."` attributes, or `<style>` blocks.
 - Payments are never trusted from the browser callback or webhook body; only
   Paystack Verify is authoritative. Webhook HMAC-SHA512 uses the raw body.
-- Secrets stay in the deployment environment; the admin console may only toggle
-  the 13 documented switches and never accepts or displays secrets.
+- Secrets: HMAC keys, session key and bootstrap hash stay in the deployment
+  environment. The admin console may save Paystack keys and the Google OAuth
+  client; those are encrypted at rest (`polls_core::crypto::{encrypt_secret,
+  decrypt_secret}`), verified before saving where possible, override the env
+  values via `App::effective_config`, and must never be rendered back or
+  logged. The console also toggles the 13 documented switches.
+- Result tallies carry a tiled "NOT INEC" watermark and an Export result image
+  button; the exported PNG must keep the NOT INEC disclaimer and watermark.
+- The seed covers President, Governorship, Senate, House of Representatives and
+  State House of Assembly races; classify slugs with `RaceKind` in
+  `polls-web/src/routes/data.rs` rather than assuming everything non-presidential
+  is a governorship race.
 - The SQLite database is a single file on persistent local storage; run exactly
   one process/container against it. Do not add horizontal scaling.
 - Deployment files (CloudFormation, Compose, Caddyfile, systemd) must keep

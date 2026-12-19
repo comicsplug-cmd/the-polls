@@ -72,3 +72,35 @@
   .tally-board .tally-label { grid-template-columns: 46px minmax(0, 1fr) auto auto; gap: 5px; }
   .tally-board .tally-bar { width: calc(100% - 51px); margin-left: 51px; }
 }
+
+/* NOT INEC watermark and result export */
+.tally { position: relative; overflow: hidden; }
+.tally > *:not(.not-inec-watermark) { position: relative; z-index: 1; }
+.not-inec-watermark {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: 14px 20px;
+  padding: 12px;
+  transform: rotate(-16deg) scale(1.22);
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+}
+.not-inec-watermark span {
+  color: var(--ink);
+  opacity: .085;
+  font: 900 11px/1 var(--mono);
+  letter-spacing: .14em;
+  white-space: nowrap;
+}
+.tally-board .not-inec-watermark span { color: #eef3e8; opacity: .1; }
+.tally-compact .not-inec-watermark { gap: 10px 14px; transform: rotate(-14deg) scale(1.18); }
+.tally-compact .not-inec-watermark span { font-size: 9px; opacity: .075; }
+.tally-actions { display: grid; gap: 10px; margin-top: var(--space-4); }
+.tally-actions .button { width: 100%; }
+.tally-actions .share-note { margin: 0; }

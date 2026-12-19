@@ -36,16 +36,29 @@ fn admin_hash() -> &'static str {
 struct MockState {
     initialize_payloads: Vec<Value>,
     charge_payloads: Vec<Value>,
+    initialize_auth: Vec<String>,
+    balance_keys: Vec<String>,
+    google_codes: HashMap<String, String>,
 }
 
 type Shared = Arc<Mutex<MockState>>;
 
-async fn initialize(State(state): State<Shared>, Json(payload): Json<Value>) -> Json<Value> {
-    state
-        .lock()
-        .unwrap()
-        .initialize_payloads
-        .push(payload.clone());
+async fn initialize(
+    State(state): State<Shared>,
+    headers: HeaderMap,
+    Json(payload): Json<Value>,
+) -> Json<Value> {
+    {
+        let mut guard = state.lock().unwrap();
+        guard.initialize_payloads.push(payload.clone());
+        guard.initialize_auth.push(
+            headers
+                .get("authorization")
+                .and_then(|value| value.to_str().ok())
+                .unwrap_or("")
+                .to_owned(),
+        );
+    }
     let reference = payload["reference"].as_str().unwrap_or("").to_owned();
     Json(json!({
         "status": true,
@@ -54,6 +67,58 @@ async fn initialize(State(state): State<Shared>, Json(payload): Json<Value>) -> 
             "reference": reference
         }
     }))
+}
+
+async fn balance(State(state): State<Shared>, headers: HeaderMap) -> (StatusCode, Json<Value>) {
+    let key = headers
+        .get("authorization")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("")
+        .trim_start_matches("Bearer ")
+        .to_owned();
+    state.lock().unwrap().balance_keys.push(key.clone());
+    if key.starts_with("sk_live_") || key.starts_with("sk_test_") {
+        (
+            StatusCode::OK,
+            Json(json!({ "status": true, "message": "Balances retrieved", "data": [] })),
+        )
+    } else {
+        (
+            StatusCode::UNAUTHORIZED,
+            Json(json!({ "status": false, "message": "Invalid key" })),
+        )
+    }
+}
+
+async fn google_token(
+    State(state): State<Shared>,
+    axum::extract::Form(form): axum::extract::Form<HashMap<String, String>>,
+) -> Json<Value> {
+    let code = form.get("code").cloned().unwrap_or_default();
+    let token = state
+        .lock()
+        .unwrap()
+        .google_codes
+        .get(&code)
+        .cloned()
+        .unwrap_or_else(|| format!("tok-{code}"));
+    Json(json!({ "access_token": token, "token_type": "Bearer", "expires_in": 3600 }))
+}
+
+async fn google_userinfo(State(_state): State<Shared>, headers: HeaderMap) -> Json<Value> {
+    let token = headers
+        .get("authorization")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("")
+        .trim_start_matches("Bearer ")
+        .to_owned();
+    match token.as_str() {
+        "tok-owner" => {
+            Json(json!({ "email": "owner@example.com", "email_verified": true, "name": "Owner" }))
+        }
+        "tok-unverified" => Json(json!({ "email": "owner@example.com", "email_verified": false })),
+        _ => Json(json!({ "email": "stranger@example.com", "email_verified": true })),
+    }
 }
 
 async fn charge(State(state): State<Shared>, Json(payload): Json<Value>) -> Json<Value> {
@@ -81,6 +146,9 @@ async fn start_mock() -> (String, Shared) {
     let app = Router::new()
         .route("/transaction/initialize", post(initialize))
         .route("/charge", post(charge))
+        .route("/balance", axum::routing::get(balance))
+        .route("/token", post(google_token))
+        .route("/userinfo", axum::routing::get(google_userinfo))
         .with_state(state.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -94,6 +162,7 @@ struct TestEnv {
     router: Router,
     db: SqlitePool,
     mock: Shared,
+    base: String,
 }
 
 async fn setup() -> TestEnv {
@@ -106,7 +175,7 @@ async fn setup_with(overrides: &[(&str, &str)]) -> TestEnv {
     let (base, mock) = start_mock().await;
     let mut pairs: HashMap<String, String> = HashMap::from([
         ("PUBLIC_BASE_URL".into(), "https://polls.example".into()),
-        ("PAYSTACK_API_BASE".into(), base),
+        ("PAYSTACK_API_BASE".into(), base.clone()),
         ("PAYSTACK_SECRET_KEY".into(), "sk_test_webkey".into()),
         ("DEVICE_FINGERPRINT_HMAC_KEY".into(), "device-key".into()),
         ("CARD_FINGERPRINT_HMAC_KEY".into(), "card-key".into()),
@@ -135,7 +204,12 @@ async fn setup_with(overrides: &[(&str, &str)]) -> TestEnv {
     let app = Arc::new(App::new(db.clone(), cfg));
     let state = WebState::new(app);
     let router = build_router(state);
-    TestEnv { router, db, mock }
+    TestEnv {
+        router,
+        db,
+        mock,
+        base,
+    }
 }
 
 async fn send(env: &TestEnv, request: Request<Body>) -> Response {
@@ -1486,4 +1560,323 @@ async fn admin_can_change_own_password_and_other_sessions_are_signed_out() {
     let (_, _, body) = read(get_with(&env, "/admin", &auth).await).await;
     assert!(body.contains("Change your password"));
     assert!(body.contains("action=\"/admin/password\""));
+}
+
+#[tokio::test]
+async fn checkout_email_uses_a_paystack_accepted_domain() {
+    // The deployment used to carry receipts.invalid, which Paystack rejects
+    // with `"email" must be a valid email`. A reserved value is now ignored and
+    // the public host is used instead.
+    let env = setup_with(&[("PAYSTACK_SYNTHETIC_EMAIL_DOMAIN", "receipts.invalid")]).await;
+    create_checkout(&env, "card").await;
+    let payloads = env.mock.lock().unwrap().initialize_payloads.clone();
+    let email = payloads.last().unwrap()["email"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let domain = email.split_once('@').unwrap().1.to_owned();
+    assert_eq!(domain, "thepolls.site");
+    assert!(!domain.ends_with(".invalid"));
+
+    let env = setup_with(&[
+        ("PUBLIC_BASE_URL", "https://thepolls.site"),
+        ("PAYSTACK_SYNTHETIC_EMAIL_DOMAIN", "mail.thepolls.site"),
+    ])
+    .await;
+    create_checkout(&env, "card").await;
+    let payloads = env.mock.lock().unwrap().initialize_payloads.clone();
+    let email = payloads.last().unwrap()["email"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(email.ends_with("@mail.thepolls.site"), "email was {email}");
+}
+
+#[tokio::test]
+async fn admin_can_save_paystack_keys_encrypted_and_checkout_uses_them() {
+    let env = setup().await;
+    let (cookie, csrf) = login(&env).await;
+    let response = post_form_with(
+        &env,
+        "/admin/secrets/paystack",
+        &format!(
+            "_csrf={csrf}&secret_key=sk_test_console_key_1234567890&public_key=pk_test_console_key_1234"
+        ),
+        &[("cookie", &cookie)],
+    )
+    .await;
+    let (status, headers, body) = read(response).await;
+    assert_eq!(status, StatusCode::SEE_OTHER, "body: {body}");
+    assert!(header_value(&headers, "location").contains("notice=keys_saved"));
+
+    let response = get_with(&env, "/admin", &[("cookie", &cookie)]).await;
+    let (_, _, body) = read(response).await;
+    assert!(body.contains("test · ••••7890"));
+    assert!(body.contains("Saved in console"));
+    assert!(
+        !body.contains("sk_test_console_key_1234567890"),
+        "the secret key must never be rendered back"
+    );
+
+    create_checkout(&env, "card").await;
+    let auth = env.mock.lock().unwrap().initialize_auth.clone();
+    assert_eq!(
+        auth.last().map(String::as_str),
+        Some("Bearer sk_test_console_key_1234567890"),
+        "checkout must use the console key"
+    );
+
+    let rows: Vec<(String, String)> = sqlx::query_as("SELECT key,ciphertext FROM admin_secrets")
+        .fetch_all(&env.db)
+        .await
+        .unwrap();
+    assert!(!rows.is_empty());
+    assert!(
+        rows.iter()
+            .all(|(_, ciphertext)| !ciphertext.contains("sk_test_console")),
+        "stored secrets must be encrypted"
+    );
+
+    let response = post_form_with(
+        &env,
+        "/admin/secrets/paystack",
+        &format!("_csrf={csrf}&secret_key=bad_live_key_1234567890abcdef&public_key="),
+        &[("cookie", &cookie)],
+    )
+    .await;
+    let (status, _, body) = read(response).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(body.contains("Paystack secret keys start with"));
+
+    let response = post_form_with(
+        &env,
+        "/admin/secrets/paystack/clear",
+        &format!("_csrf={csrf}&target=paystack"),
+        &[("cookie", &cookie)],
+    )
+    .await;
+    let (status, headers, _) = read(response).await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    assert!(header_value(&headers, "location").contains("notice=keys_removed"));
+}
+
+#[tokio::test]
+async fn google_signin_creates_allowlisted_admin_and_rejects_others() {
+    let probe = setup().await;
+    let base = probe.base.clone();
+    let userinfo = format!("{base}/userinfo");
+    let env = setup_with(&[
+        ("GOOGLE_CLIENT_ID", "test-client.apps.googleusercontent.com"),
+        ("GOOGLE_CLIENT_SECRET", "test-client-secret"),
+        ("GOOGLE_ALLOWED_EMAILS", "owner@example.com"),
+        ("GOOGLE_OAUTH_BASE", &base),
+        ("GOOGLE_USERINFO_URL", &userinfo),
+    ])
+    .await;
+
+    let (_, _, login_page) = read(get(&env, "/admin").await).await;
+    assert!(login_page.contains("Continue with Google"));
+    assert!(login_page.contains("/admin/auth/google"));
+
+    fn state_from(headers: &HeaderMap, status: StatusCode, body: &str) -> String {
+        let location = header_value(headers, "location");
+        assert_eq!(status, StatusCode::SEE_OTHER, "status={status} body={body}");
+        assert!(
+            location.starts_with("https://accounts.google.com/o/oauth2/v2/auth?"),
+            "unexpected location: {location}"
+        );
+        assert!(location.contains("client_id=test-client.apps.googleusercontent.com"));
+        assert!(location.contains(
+            "redirect_uri=https%3A%2F%2Fpolls.example%2Fadmin%2Fauth%2Fgoogle%2Fcallback"
+        ));
+        let rest = location.split("state=").nth(1).unwrap();
+        rest.split('&').next().unwrap().to_owned()
+    }
+
+    // Allowlisted email: creates the admin account and signs in.
+    let (status, headers, body) = read(get(&env, "/admin/auth/google").await).await;
+    let state = state_from(&headers, status, &body);
+    let (status, headers, _) = read(
+        get(
+            &env,
+            &format!("/admin/auth/google/callback?code=owner&state={state}"),
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    assert!(header_value(&headers, "location").contains("notice=signed_in"));
+    let cookie = extract_admin_cookie(&headers);
+    let (status, _, body) = read(get_with(&env, "/admin", &[("cookie", &cookie)]).await).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("owner@example.com"));
+    let admins: Vec<(String, i64)> =
+        sqlx::query_as("SELECT username,active FROM admins WHERE username='owner@example.com'")
+            .fetch_all(&env.db)
+            .await
+            .unwrap();
+    assert_eq!(admins.len(), 1);
+
+    // The state token is one-time.
+    let (status, _, body) = read(
+        get(
+            &env,
+            &format!("/admin/auth/google/callback?code=owner&state={state}"),
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert!(body.contains("expired or was already used"));
+
+    // Email outside the allowlist is refused.
+    let (status, headers, body) = read(get(&env, "/admin/auth/google").await).await;
+    let state = state_from(&headers, status, &body);
+    let (status, _, body) = read(
+        get(
+            &env,
+            &format!("/admin/auth/google/callback?code=stranger&state={state}"),
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert!(body.contains("allowlist"));
+
+    // Unverified Google email is refused.
+    let (status, headers, body) = read(get(&env, "/admin/auth/google").await).await;
+    let state = state_from(&headers, status, &body);
+    let (status, _, body) = read(
+        get(
+            &env,
+            &format!("/admin/auth/google/callback?code=unverified&state={state}"),
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert!(body.contains("not verified"));
+
+    // Password sign-in still works alongside Google.
+    let response = post_form(
+        &env,
+        "/admin/login",
+        &format!("username={ADMIN_USER}&password={ADMIN_PASSWORD}"),
+    )
+    .await;
+    let (status, _, _) = read(response).await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+}
+
+#[tokio::test]
+async fn tallies_carry_not_inec_watermark_and_export_button() {
+    let env = setup().await;
+    let (status, _, body) = read(get(&env, "/election/president-2027").await).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("class=\"not-inec-watermark\""));
+    assert!(body.contains(">NOT INEC</span>"));
+    assert!(body.contains("data-export-button"));
+    assert!(body.contains("Export result image"));
+    assert!(body.contains("data-export-tally"));
+    assert!(body.contains("data-export-title=\"President of Nigeria\""));
+    assert!(body.contains("data-export-url=\"https://polls.example/election/president-2027\""));
+
+    // Compact result cards on the home page carry the watermark too.
+    let (_, _, home) = read(get(&env, "/").await).await;
+    assert!(home.contains("not-inec-watermark"));
+    assert!(
+        !home.contains("data-export-button"),
+        "compact cards have no export button"
+    );
+}
+
+#[tokio::test]
+async fn federal_and_state_pages_list_senate_house_and_assembly_races() {
+    let env = setup().await;
+    let (status, _, federal) = read(get(&env, "/federal").await).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(federal.contains("Abia Central Senatorial District"));
+    assert!(federal.contains("Lagos Mainland Federal Constituency"));
+    assert!(federal.contains("data-race-filter=\"senate\""));
+    assert!(federal.contains("data-race-filter=\"house\""));
+    assert!(federal.contains("/election/senate-abia-abia-central-2027"));
+    assert!(
+        !federal.contains("Roster not published"),
+        "federal placeholders should be replaced by real rosters"
+    );
+
+    let (status, _, state) = read(get(&env, "/state?q=Abia").await).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(state.contains("Aba North State Constituency"));
+    assert!(state.contains("data-race-filter=\"assembly\""));
+    assert!(state.contains("/election/assembly-abia-aba-north-2027"));
+    // The query filters assembly races to Abia.
+    assert!(!state.contains("Ikeja I State Constituency"));
+
+    // The assembly race page renders its candidates and is vote-locked while
+    // the roster is pending QA.
+    let (status, _, race) = read(get(&env, "/election/assembly-abia-aba-north-2027").await).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(race.contains("Ukata Kalu"));
+    assert!(race.contains("ROSTER QA PENDING") || race.contains("Roster QA pending"));
+
+    // A new senate race is classified correctly and does not leak into the
+    // governorship state finder.
+    let (_, _, home) = read(get(&env, "/").await).await;
+    assert!(home.contains("109 races"));
+    assert!(home.contains("350 races"));
+    assert!(home.contains("991 races"));
+}
+
+#[tokio::test]
+async fn admin_can_filter_paginate_and_bulk_verify_rosters() {
+    let env = setup().await;
+    let (cookie, csrf) = login(&env).await;
+    let (status, _, body) =
+        read(get_with(&env, "/admin?etype=senate", &[("cookie", &cookie)]).await).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("Showing 1–30 of 109 races"));
+    assert!(body.contains("Verify all pending Senate rosters"));
+    assert!(body.contains("Abia Central Senatorial District"));
+
+    let (status, _, page2) =
+        read(get_with(&env, "/admin?etype=senate&epage=4", &[("cookie", &cookie)]).await).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(page2.contains("Showing 91–109 of 109 races"));
+
+    let response = post_form_with(
+        &env,
+        "/admin/rosters/verify",
+        &format!("_csrf={csrf}&kind=senate"),
+        &[("cookie", &cookie)],
+    )
+    .await;
+    let (status, headers, _) = read(response).await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    assert!(header_value(&headers, "location").contains("notice=rosters_verified"));
+
+    let senate_ready: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM elections WHERE slug LIKE 'senate-%' AND roster_status='ready'",
+    )
+    .fetch_one(&env.db)
+    .await
+    .unwrap();
+    assert_eq!(senate_ready, 109);
+    let governor_pending: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM elections WHERE slug LIKE '%-governor-%' AND roster_status='pending_qa'",
+    )
+    .fetch_one(&env.db)
+    .await
+    .unwrap();
+    assert_eq!(
+        governor_pending, 28,
+        "other race families must stay untouched"
+    );
+    let audit: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM admin_audit WHERE action='roster_bulk_changed' AND target='senate-%'",
+    )
+    .fetch_one(&env.db)
+    .await
+    .unwrap();
+    assert_eq!(audit, 1);
 }

@@ -37,6 +37,7 @@ pub struct Config {
     pub public_base_url: String,
     pub paystack_api_base: String,
     pub paystack_secret: Option<String>,
+    pub paystack_public_key: Option<String>,
     pub synthetic_domain: String,
     pub device_hmac_key: Option<String>,
     pub card_fingerprint_hmac_key: Option<String>,
@@ -65,6 +66,18 @@ pub struct Config {
     pub admin_controls_verified: bool,
     pub operator_name: String,
     pub support_email: String,
+    /// Google OAuth client for admin sign-in. Values set in the admin console
+    /// override these environment defaults at request time.
+    pub google_client_id: Option<String>,
+    pub google_client_secret: Option<String>,
+    pub google_allowed_emails: Vec<String>,
+    /// Token endpoint base for Google OAuth (overridable for tests).
+    pub google_oauth_base: String,
+    /// Userinfo endpoint used to verify the signed-in Google account.
+    pub google_userinfo_url: String,
+    /// Key material used to encrypt secrets stored from the admin console.
+    /// Falls back to the admin session key when no dedicated key is set.
+    pub secrets_encryption_key: Option<String>,
 }
 
 fn env_bool(source: &dyn Fn(&str) -> Option<String>, name: &str, default: bool) -> bool {
@@ -86,6 +99,66 @@ fn nonempty(source: &dyn Fn(&str) -> Option<String>, name: &str) -> Option<Strin
         .filter(|v| !v.is_empty())
 }
 
+/// Whether a domain can carry the synthetic Paystack receipt address.
+/// Paystack rejects addresses on reserved, non-routable TLDs such as
+/// `.invalid`, `.local` and `.example` with `"email" must be a valid email`,
+/// so those are refused before a checkout is attempted.
+pub fn valid_synthetic_domain(value: &str) -> bool {
+    let value = value.trim().to_ascii_lowercase();
+    if value.is_empty() || value.len() > 253 || value.contains('@') || value.contains(' ') {
+        return false;
+    }
+    let labels: Vec<&str> = value.split('.').collect();
+    if labels.len() < 2 {
+        return false;
+    }
+    let label_ok = |label: &&str| {
+        !label.is_empty()
+            && label.len() <= 63
+            && !label.starts_with('-')
+            && !label.ends_with('-')
+            && label
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+    };
+    if !labels.iter().all(label_ok) {
+        return false;
+    }
+    let tld = *labels.last().unwrap_or(&"");
+    let reserved = [
+        "invalid",
+        "local",
+        "localhost",
+        "example",
+        "test",
+        "internal",
+    ];
+    tld.len() >= 2 && tld.bytes().all(|b| b.is_ascii_alphabetic()) && !reserved.contains(&tld)
+}
+
+/// Default synthetic domain: the site's own public host when it is a real
+/// domain, otherwise the production domain. Never a reserved TLD.
+pub fn default_synthetic_domain(public_base_url: &str) -> String {
+    if let Ok(url) = Url::parse(public_base_url)
+        && let Some(host) = url.host_str()
+    {
+        let host = host.to_ascii_lowercase();
+        let is_ip = host.parse::<std::net::IpAddr>().is_ok();
+        if !is_ip && host != "localhost" && valid_synthetic_domain(&host) {
+            return host;
+        }
+    }
+    "thepolls.site".into()
+}
+
+fn email_list(value: &str) -> Vec<String> {
+    value
+        .split(|c: char| c == ',' || c == ';' || c.is_whitespace())
+        .map(|item| item.trim().to_ascii_lowercase())
+        .filter(|item| !item.is_empty())
+        .collect()
+}
+
 impl Config {
     /// Build a configuration from any key/value source. Missing values take
     /// safe defaults (payments stay locked, cookies are not marked Secure).
@@ -93,28 +166,33 @@ impl Config {
         let card_fingerprint_hmac_key = nonempty(&source, "CARD_FINGERPRINT_HMAC_KEY");
         let vote_code_hmac_key =
             nonempty(&source, "VOTE_CODE_HMAC_KEY").or_else(|| card_fingerprint_hmac_key.clone());
+        let public_base_url = source("PUBLIC_BASE_URL")
+            .unwrap_or_else(|| "http://127.0.0.1:8080".into())
+            .trim()
+            .trim_end_matches('/')
+            .to_owned();
+        let synthetic_domain = nonempty(&source, "PAYSTACK_SYNTHETIC_EMAIL_DOMAIN")
+            .filter(|domain| valid_synthetic_domain(domain))
+            .unwrap_or_else(|| default_synthetic_domain(&public_base_url));
+        let admin_session_hmac_key = nonempty(&source, "ADMIN_SESSION_HMAC_KEY");
         Self {
             bind: source("API_BIND").unwrap_or_else(|| "127.0.0.1:8080".into()),
             database_url: source("DATABASE_URL")
                 .unwrap_or_else(|| "sqlite://./data/polls.sqlite?mode=rwc".into()),
-            public_base_url: source("PUBLIC_BASE_URL")
-                .unwrap_or_else(|| "http://127.0.0.1:8080".into())
-                .trim()
-                .trim_end_matches('/')
-                .to_owned(),
+            public_base_url,
             paystack_api_base: source("PAYSTACK_API_BASE")
                 .unwrap_or_else(|| "https://api.paystack.co".into())
                 .trim()
                 .trim_end_matches('/')
                 .to_owned(),
             paystack_secret: nonempty(&source, "PAYSTACK_SECRET_KEY"),
-            synthetic_domain: source("PAYSTACK_SYNTHETIC_EMAIL_DOMAIN")
-                .unwrap_or_else(|| "receipts.invalid".into()),
+            paystack_public_key: nonempty(&source, "PAYSTACK_PUBLIC_KEY"),
+            synthetic_domain,
             device_hmac_key: nonempty(&source, "DEVICE_FINGERPRINT_HMAC_KEY"),
             vote_code_hmac_key,
             card_fingerprint_hmac_key,
             admin_password_hash: nonempty(&source, "ADMIN_PASSWORD_HASH"),
-            admin_session_hmac_key: nonempty(&source, "ADMIN_SESSION_HMAC_KEY"),
+            admin_session_hmac_key: admin_session_hmac_key.clone(),
             admin_username: source("ADMIN_USERNAME")
                 .map(|v| v.trim().to_owned())
                 .filter(|v| !v.is_empty())
@@ -149,8 +227,47 @@ impl Config {
             support_email: source("SUPPORT_EMAIL")
                 .map(|v| v.trim().to_owned())
                 .filter(|v| !v.is_empty())
-                .unwrap_or_else(|| "support@thepolls.example".into()),
+                .unwrap_or_else(|| "support@thepolls.site".into()),
+            google_client_id: nonempty(&source, "GOOGLE_CLIENT_ID"),
+            google_client_secret: nonempty(&source, "GOOGLE_CLIENT_SECRET"),
+            google_allowed_emails: source("GOOGLE_ALLOWED_EMAILS")
+                .map(|value| email_list(&value))
+                .unwrap_or_default(),
+            google_oauth_base: source("GOOGLE_OAUTH_BASE")
+                .unwrap_or_else(|| "https://oauth2.googleapis.com".into())
+                .trim()
+                .trim_end_matches('/')
+                .to_owned(),
+            google_userinfo_url: source("GOOGLE_USERINFO_URL")
+                .unwrap_or_else(|| "https://www.googleapis.com/oauth2/v3/userinfo".into()),
+            secrets_encryption_key: nonempty(&source, "SECRETS_ENCRYPTION_KEY")
+                .or(admin_session_hmac_key),
         }
+    }
+
+    /// Google sign-in is offered only when a client id, a client secret and at
+    /// least one allowlisted email are configured.
+    pub fn google_login_configured(&self) -> bool {
+        self.google_client_id.is_some()
+            && self.google_client_secret.is_some()
+            && !self.google_allowed_emails.is_empty()
+    }
+
+    pub fn google_redirect_uri(&self) -> String {
+        format!(
+            "{}/admin/auth/google/callback",
+            self.public_base_url.trim_end_matches('/')
+        )
+    }
+
+    pub fn google_email_allowed(&self, email: &str) -> bool {
+        let email = email.trim().to_ascii_lowercase();
+        self.google_allowed_emails.contains(&email)
+    }
+
+    /// Set (or clear) the Google allowlist from an operator-supplied string.
+    pub fn set_google_allowed_emails(&mut self, value: &str) {
+        self.google_allowed_emails = email_list(value);
     }
 
     pub fn from_env() -> Self {
@@ -291,6 +408,11 @@ impl Config {
         }
         if self.trusted_proxy_hops == 0 {
             return Err(ConfigError::new("TRUSTED_PROXY_HOPS must be at least 1"));
+        }
+        if !valid_synthetic_domain(&self.synthetic_domain) {
+            return Err(ConfigError::new(
+                "PAYSTACK_SYNTHETIC_EMAIL_DOMAIN must be a routable domain; reserved TLDs such as .invalid are rejected by Paystack",
+            ));
         }
         Ok(())
     }
@@ -507,5 +629,57 @@ mod tests {
         assert!(cfg.validate().is_err());
         let cfg = Config::from_source(map(&[("API_BIND", "nope")]));
         assert!(cfg.validate().is_err());
+    }
+
+    #[test]
+    fn synthetic_email_domain_ignores_reserved_tlds() {
+        assert!(!valid_synthetic_domain("receipts.invalid"));
+        assert!(!valid_synthetic_domain("polls.local"));
+        assert!(!valid_synthetic_domain("polls.example"));
+        assert!(!valid_synthetic_domain("localhost"));
+        assert!(valid_synthetic_domain("thepolls.site"));
+        assert!(valid_synthetic_domain("mail.thepolls.ng"));
+
+        // A deployment still carrying the old `.invalid` value is corrected to
+        // the public host instead of failing every checkout at Paystack.
+        let cfg = Config::from_source(map(&[
+            ("PUBLIC_BASE_URL", "https://thepolls.site"),
+            ("PAYSTACK_SYNTHETIC_EMAIL_DOMAIN", "receipts.invalid"),
+        ]));
+        assert_eq!(cfg.synthetic_domain, "thepolls.site");
+        assert!(cfg.validate().is_ok());
+
+        // A real custom domain is honoured.
+        let cfg = Config::from_source(map(&[
+            ("PUBLIC_BASE_URL", "https://thepolls.site"),
+            ("PAYSTACK_SYNTHETIC_EMAIL_DOMAIN", "mail.thepolls.site"),
+        ]));
+        assert_eq!(cfg.synthetic_domain, "mail.thepolls.site");
+
+        // Local development falls back to the production domain, never localhost.
+        let cfg = Config::from_source(map(&[("PUBLIC_BASE_URL", "http://127.0.0.1:8080")]));
+        assert_eq!(cfg.synthetic_domain, "thepolls.site");
+    }
+
+    #[test]
+    fn google_login_needs_client_and_allowlist() {
+        let mut cfg = Config::from_source(map(&[
+            ("GOOGLE_CLIENT_ID", "abc.apps.googleusercontent.com"),
+            ("GOOGLE_CLIENT_SECRET", "secret"),
+            (
+                "GOOGLE_ALLOWED_EMAILS",
+                "Owner@Example.com, ops@example.com",
+            ),
+        ]));
+        assert!(cfg.google_login_configured());
+        assert!(cfg.google_email_allowed("owner@example.com"));
+        assert!(cfg.google_email_allowed("OPS@example.com"));
+        assert!(!cfg.google_email_allowed("stranger@example.com"));
+        assert_eq!(
+            cfg.google_redirect_uri(),
+            "http://127.0.0.1:8080/admin/auth/google/callback"
+        );
+        cfg.set_google_allowed_emails("");
+        assert!(!cfg.google_login_configured());
     }
 }

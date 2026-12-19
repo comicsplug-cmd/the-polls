@@ -117,6 +117,15 @@ pub fn notice_message(code: &str) -> Option<&'static str> {
         "account_created" => "Admin account created. They can sign in now.",
         "account_updated" => "Admin account updated.",
         "password_changed" => "Password changed. Other sessions for your account were signed out.",
+        "keys_saved" => {
+            "Paystack keys verified and saved. The console key now overrides the environment value."
+        }
+        "keys_removed" => "Console Paystack keys removed. Environment values apply again.",
+        "google_saved" => "Google sign-in settings saved. The allowlist is active immediately.",
+        "google_removed" => "Google sign-in settings removed from the console.",
+        "rosters_verified" => {
+            "Every pending roster in this race family was marked verified. Recorded in the audit trail."
+        }
         _ => return None,
     })
 }

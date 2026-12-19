@@ -4,6 +4,7 @@ use polls_core::domain::RosterStatus;
 pub mod logic;
 pub mod types;
 
+use crate::routes::data::RaceKind;
 use crate::shared::format::{naira, roster_label};
 use types::DashboardData;
 
@@ -11,19 +12,26 @@ fn csrf_field(csrf: &str) -> Html {
     html! { input type="hidden" name="_csrf" value=(csrf); }
 }
 
-pub fn login_page(error: Option<&str>, notice: Option<&str>) -> Html {
+pub fn login_page(error: Option<&str>, notice: Option<&str>, google_enabled: bool) -> Html {
     html! {
         section class="admin-login-page wrap-narrow" {
             p class="eyebrow" { "RESTRICTED AREA · OPERATOR ACCESS" }
             h1 { "Operations console" }
             p class="admin-intro" {
-                "Sign in with an admin account to run the poll: toggle payments and launch sign-offs, verify rosters, manage refunds, and read the audit trail."
+                "Sign in with an admin account to run the poll: manage keys and Google sign-in, toggle payments and launch sign-offs, verify rosters, manage refunds, and read the audit trail."
             }
             @if let Some(message) = notice {
                 p class="success-note" role="status" { (message) }
             }
             @if let Some(message) = error {
                 p class="form-error" role="alert" { (message) }
+            }
+            @if google_enabled {
+                div class="admin-google-signin" {
+                    a class="button button-dark button-full" href="/admin/auth/google" { "Continue with Google" }
+                    p class="muted" { "Only Google accounts on the admin allowlist can sign in. The first sign-in creates the admin account." }
+                }
+                p class="admin-or" { span { "or sign in with a password" } }
             }
             form class="admin-login" method="post" action="/admin/login" data-busy-label="Signing in…" {
                 label class="field-label" for="admin-user" { "Username" }
@@ -114,13 +122,180 @@ fn settings_section(data: &DashboardData<'_>) -> Html {
                 }
             }
             p class="muted admin-note" {
-                "Secrets stay out of this console: the Paystack key, HMAC keys and the bootstrap admin hash live in the deployment environment. A toggle cannot create a live secret or an HTTPS address, so live checkout still needs those in place. Test mode requires a Paystack test key."
+                "These switches are operational attestations stored in the console and applied immediately. API keys and Google sign-in credentials live in the Integration keys section below, encrypted at rest. Test mode requires a Paystack test key."
+            }
+        }
+    }
+}
+
+fn secret_source_label(source: &str) -> &'static str {
+    match source {
+        "console" => "Saved in console",
+        "environment" => "Deployment environment",
+        _ => "Not configured",
+    }
+}
+
+fn secrets_section(data: &DashboardData<'_>) -> Html {
+    let secrets = data.secrets;
+    let paystack_console =
+        secrets.paystack_secret.source == "console" || secrets.paystack_public.source == "console";
+    let google_console = secrets.google_client_id.source == "console"
+        || secrets.google_client_secret.source == "console";
+    let client_id_value = if secrets.google_client_id.source == "console" {
+        secrets.google_client_id.hint.as_str()
+    } else {
+        ""
+    };
+    html! {
+        section class="admin-section" id="secrets" aria-labelledby="secrets-heading" {
+            div class="section-heading" {
+                div {
+                    p class="eyebrow" { "CONTROL CENTRE" }
+                    h2 id="secrets-heading" { "Integration keys" }
+                }
+                p class="heading-note" {
+                    "Put your Paystack keys and Google sign-in credentials here. Values are encrypted at rest, verified where possible, and never shown again in full."
+                }
+            }
+            div class="admin-control-grid" {
+                section class="admin-card admin-secret-card" aria-label="Paystack keys" {
+                    h3 { "Paystack keys" }
+                    p class="admin-card-blurb" {
+                        "The secret key authenticates checkout, verification, refunds and webhook signatures. A key saved here overrides the deployment environment value immediately."
+                    }
+                    dl class="secret-status" {
+                        div {
+                            dt { "Secret key" }
+                            dd {
+                                span class={"admin-chip" @if secrets.paystack_secret.configured { " is-good" } @else { " is-bad" }} {
+                                    @if secrets.paystack_secret.configured { (secrets.paystack_secret.hint) } @else { "MISSING" }
+                                }
+                                small { (secret_source_label(secrets.paystack_secret.source)) }
+                            }
+                        }
+                        div {
+                            dt { "Public key" }
+                            dd {
+                                span class={"admin-chip" @if secrets.paystack_public.configured { " is-good" } @else { " is-warn" }} {
+                                    @if secrets.paystack_public.configured { (secrets.paystack_public.hint) } @else { "NOT SET" }
+                                }
+                                small { (secret_source_label(secrets.paystack_public.source)) }
+                            }
+                        }
+                    }
+                    form class="admin-secret-form" method="post" action="/admin/secrets/paystack" data-busy-label="Checking key with Paystack…" data-confirm="Save this Paystack secret key? It will be used for checkout, verification, refunds and webhooks immediately." {
+                        (csrf_field(data.csrf))
+                        label class="field-label" for="paystack-secret-key" { "Paystack secret key" }
+                        input class="input" id="paystack-secret-key" name="secret_key" type="password" autocomplete="off" spellcheck="false" placeholder="sk_live_… or sk_test_…" required;
+                        label class="field-label" for="paystack-public-key" { "Paystack public key " span { "Optional" } }
+                        input class="input" id="paystack-public-key" name="public_key" autocomplete="off" spellcheck="false" placeholder="pk_live_… or pk_test_…";
+                        p class="muted" { "The secret key is checked with Paystack before it is saved. It is encrypted at rest and never displayed in full again." }
+                        button type="submit" class="button button-dark" { "Verify and save Paystack keys" }
+                    }
+                    @if paystack_console {
+                        form method="post" action="/admin/secrets/paystack/clear" data-busy-label="Removing…" data-confirm="Remove the console Paystack keys? The deployment environment values will apply again." {
+                            (csrf_field(data.csrf))
+                            input type="hidden" name="target" value="paystack";
+                            button type="submit" class="button button-outline button-small" { "Remove console keys" }
+                        }
+                    }
+                    p class="muted admin-secret-note" {
+                        "Paystack manages API keys in its dashboard, not through an API, so keys are created or rotated at dashboard.paystack.com and pasted here. Webhook URL: "
+                        code { "/api/paystack/webhook" }
+                    }
+                }
+                section class="admin-card admin-secret-card" aria-label="Google sign-in" {
+                    h3 { "Google sign-in" }
+                    p class="admin-card-blurb" {
+                        "Lets allowlisted Google accounts sign in to this console without a password. The first sign-in from an allowlisted email creates the admin account."
+                    }
+                    dl class="secret-status" {
+                        div {
+                            dt { "Status" }
+                            dd {
+                                span class={"admin-chip" @if secrets.google_configured { " is-good" } @else { " is-warn" }} {
+                                    @if secrets.google_configured { "GOOGLE SIGN-IN ON" } @else { "OFF" }
+                                }
+                            }
+                        }
+                        div {
+                            dt { "Client ID" }
+                            dd {
+                                span class={"admin-chip" @if secrets.google_client_id.configured { " is-good" } @else { " is-bad" }} {
+                                    @if secrets.google_client_id.configured {
+                                        @if secrets.google_client_id.source == "console" { "SAVED" } @else { "FROM ENVIRONMENT" }
+                                    } @else { "MISSING" }
+                                }
+                            }
+                        }
+                        div {
+                            dt { "Client secret" }
+                            dd {
+                                span class={"admin-chip" @if secrets.google_client_secret.configured { " is-good" } @else { " is-bad" }} {
+                                    @if secrets.google_client_secret.configured {
+                                        @if secrets.google_client_secret.source == "console" { (secrets.google_client_secret.hint) } @else { "FROM ENVIRONMENT" }
+                                    } @else { "MISSING" }
+                                }
+                            }
+                        }
+                        div {
+                            dt { "Allowed emails" }
+                            dd { small { @if secrets.google_allowed_emails.is_empty() { "None yet" } @else { (secrets.google_allowed_emails) } } }
+                        }
+                    }
+                    p class="admin-secret-note" {
+                        "Authorized redirect URI to add in Google Cloud Console (OAuth 2.0 Web application client): " code { (secrets.google_redirect_uri) }
+                    }
+                    form class="admin-secret-form" method="post" action="/admin/secrets/google" data-busy-label="Saving…" data-confirm="Save these Google sign-in settings?" {
+                        (csrf_field(data.csrf))
+                        label class="field-label" for="google-client-id" { "Google client ID" }
+                        input class="input" id="google-client-id" name="client_id" autocomplete="off" spellcheck="false" value=(client_id_value) placeholder="…apps.googleusercontent.com" required;
+                        label class="field-label" for="google-client-secret" { "Google client secret" }
+                        input class="input" id="google-client-secret" name="client_secret" type="password" autocomplete="off" spellcheck="false" placeholder=(if secrets.google_client_secret.configured { "Leave blank to keep the saved secret" } else { "GOCSPX-…" });
+                        label class="field-label" for="google-allowed-emails" { "Allowed Google emails " span { "One per line or comma separated" } }
+                        textarea class="input" id="google-allowed-emails" name="allowed_emails" rows="3" placeholder="you@gmail.com" required { (secrets.google_allowed_emails) }
+                        button type="submit" class="button button-dark" { "Save Google sign-in" }
+                    }
+                    @if google_console {
+                        form method="post" action="/admin/secrets/google/clear" data-busy-label="Removing…" data-confirm="Remove Google sign-in settings from the console?" {
+                            (csrf_field(data.csrf))
+                            input type="hidden" name="target" value="google";
+                            button type="submit" class="button button-outline button-small" { "Remove Google sign-in" }
+                        }
+                    }
+                }
             }
         }
     }
 }
 
 fn elections_section(data: &DashboardData<'_>) -> Html {
+    let kind = data.elections_kind;
+    let kind_label = if kind == "all" {
+        "all race families".to_owned()
+    } else {
+        RaceKind::from_key(kind)
+            .map(|k| k.label().to_owned())
+            .unwrap_or_else(|| "all race families".into())
+    };
+    let filters = [
+        ("all", "All"),
+        ("president", "President"),
+        ("governor", "Governorship"),
+        ("senate", "Senate"),
+        ("house", "House of Reps"),
+        ("assembly", "State Assembly"),
+    ];
+    let total = data.elections_total as i64;
+    let start = if data.elections_total == 0 {
+        0
+    } else {
+        (data.elections_page - 1) * data.elections_per_page + 1
+    };
+    let end = ((data.elections_page - 1) * data.elections_per_page
+        + data.overview.elections.len() as i64)
+        .min(total);
     html! {
         section class="admin-section" id="elections" aria-labelledby="elections-heading" {
             div class="section-heading" {
@@ -132,8 +307,25 @@ fn elections_section(data: &DashboardData<'_>) -> Html {
                     "Roster sign-off is per poll. A poll cannot open in live mode until its roster is marked verified here."
                 }
             }
+            nav class="admin-filter-tabs" aria-label="Filter races by family" {
+                @for (key, label) in filters {
+                    a class={"admin-filter-tab" @if kind == key { " is-active" }}
+                        href=(format!("/admin?etype={key}#elections")) { (label) }
+                }
+            }
+            p class="muted admin-range" {
+                "Showing " (start) "–" (end) " of " (total) " races · " (kind_label) "."
+            }
+            @if kind != "all" && kind != "other" {
+                form class="admin-bulk-form" method="post" action="/admin/rosters/verify" data-busy-label="Verifying…"
+                    data-confirm=(format!("Mark every pending {} roster as verified? This signs off that whole race family and lets those polls open when the window and gates allow.", kind_label)) {
+                    (csrf_field(data.csrf))
+                    input type="hidden" name="kind" value=(kind);
+                    button type="submit" class="button button-outline button-small" { "Verify all pending " (kind_label) " rosters" }
+                }
+            }
             @if data.overview.elections.is_empty() {
-                p class="empty-note" { "No elections are seeded." }
+                p class="empty-note" { "No elections are seeded for this filter." }
             } @else {
                 div class="admin-election-list" {
                     @for election in &data.overview.elections {
@@ -174,6 +366,17 @@ fn elections_section(data: &DashboardData<'_>) -> Html {
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+                @if data.elections_pages > 1 {
+                    nav class="pagination" aria-label="Poll pages" {
+                        @if data.elections_page > 1 {
+                            a class="text-link" href=(format!("/admin?epage={}&etype={}#elections", data.elections_page - 1, kind)) { "← Newer" }
+                        }
+                        span { "Page " (data.elections_page) " of " (data.elections_pages) }
+                        @if data.elections_page < data.elections_pages {
+                            a class="text-link" href=(format!("/admin?epage={}&etype={}#elections", data.elections_page + 1, kind)) { "Older →" }
                         }
                     }
                 }
@@ -305,7 +508,7 @@ fn accounts_section(data: &DashboardData<'_>) -> Html {
                     h2 id="accounts-heading" { "Who can sign in" }
                 }
                 p class="heading-note" {
-                    "Accounts are stored with Argon2 hashes. Disabling an account ends its live sessions immediately; nobody can disable their own account or the last active admin."
+                    "Password accounts are stored with Argon2 hashes; Google accounts are created on first allowlisted sign-in. Disabling an account ends its live sessions immediately; nobody can disable their own account or the last active admin."
                 }
             }
             @if data.accounts.is_empty() {
@@ -469,7 +672,7 @@ pub fn dashboard(data: &DashboardData<'_>) -> Html {
             p class="eyebrow" { "RESTRICTED AREA · OPERATOR ACCESS" }
             h1 { "Operations console" }
             p class="admin-intro" {
-                "Run the poll from here: toggle payments, schedule and launch sign-offs, verify rosters, manage who can sign in, look up a private payment reference, handle refunds, and read the audit trail. Candidate records cannot be edited here, and secrets are never entered or shown."
+                "Run the poll from here: store your Paystack keys and Google sign-in credentials, toggle payments, schedule and launch sign-offs, verify rosters, manage who can sign in, look up a private payment reference, handle refunds, and read the audit trail. Candidate records cannot be edited here, and saved keys are never shown in full."
             }
             @if let Some(message) = notice_text {
                 p class="success-note" role="status" { (message) }
@@ -489,6 +692,7 @@ pub fn dashboard(data: &DashboardData<'_>) -> Html {
             }
             (status_chips(data.overview))
             nav class="admin-nav" aria-label="Console sections" {
+                a href="#secrets" { "Keys" }
                 a href="#settings" { "Controls" }
                 a href="#elections" { "Polls" }
                 a href="#refunds" { "Refunds" }
@@ -496,6 +700,7 @@ pub fn dashboard(data: &DashboardData<'_>) -> Html {
                 a href="#accounts" { "Accounts" }
                 a href="#audit" { "Audit" }
             }
+            (secrets_section(data))
             (settings_section(data))
             (elections_section(data))
             (refunds_section(data))

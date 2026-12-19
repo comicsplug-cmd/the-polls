@@ -113,12 +113,32 @@ UTC; `polls-core` performs no I/O.
 ## Configuration
 
 All settings are environment variables documented in
-[`.env.example`](.env.example). Secrets (Paystack key, HMAC keys, session key,
-bootstrap password hash) stay in the deployment environment and are never
-entered or shown in the admin console. The console may only toggle the 13
-documented switches (`paid_polling_enabled`, `demo_mode`, `open_polls_now`,
+[`.env.example`](.env.example). The admin console has a **Keys** control centre
+where the operator can save the Paystack secret/public keys and Google OAuth
+client ID/secret plus the admin email allowlist. Console-saved values are
+encrypted at rest (ChaCha20-Poly1305, key derived from
+`SECRETS_ENCRYPTION_KEY` or `ADMIN_SESSION_HMAC_KEY`), verified where possible
+(Paystack keys are checked against the Paystack API before saving), override
+the matching environment values immediately, and are never displayed back in
+full. HMAC keys, the session key and the bootstrap password hash still live
+only in the deployment environment. The console also toggles the 13 documented
+switches (`paid_polling_enabled`, `demo_mode`, `open_polls_now`,
 `fee_pass_through_confirmed`, and the nine launch sign-offs); overrides are
 stored in `admin_settings` and written to the audit trail.
+
+Google sign-in: save the Google OAuth client in the console, register
+`<PUBLIC_BASE_URL>/admin/auth/google/callback` as an authorized redirect URI,
+and add the allowed admin emails. The login page then shows **Continue with
+Google**; the first allowlisted sign-in creates the admin account, and the
+email allowlist is enforced on every sign-in.
+
+Roster: the seed contains the presidential race, 28 governorship races, 109
+senatorial districts, 350 House of Representatives constituencies and 991 State
+House of Assembly constituencies, transcribed from the INEC final-list PDFs.
+New races start as `Roster QA pending`; the console's Polls section filters by
+race family and has a one-click **Verify all pending rosters** action for each
+family (audit-logged). Borno State House of Assembly is absent from the INEC
+PDF that was published, so no assembly races are listed for Borno.
 
 ## Endpoints worth knowing
 
@@ -138,6 +158,9 @@ stored in `admin_settings` and written to the audit trail.
 | `POST /api/paystack/webhook` | HMAC-SHA512 verified over the raw body |
 | `GET /api/paystack/callback` | Browser return; settles via Paystack Verify |
 | `GET /admin` | Restricted operations console (session + CSRF) |
+| `POST /admin/secrets/paystack`, `/admin/secrets/google` | Save encrypted integration keys (console) |
+| `GET /admin/auth/google`, `/admin/auth/google/callback` | Google OAuth admin sign-in |
+| `POST /admin/rosters/verify` | Bulk roster sign-off for one race family |
 | `GET /assets/app.css`, `/assets/app.js` | Embedded stylesheet and progressive JS |
 | `GET /robots.txt`, `/sitemap.xml`, `/favicon.svg`, `/og-image.png` | Metadata |
 

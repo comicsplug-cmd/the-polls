@@ -98,6 +98,30 @@ async fn read_json(response: reqwest::Response) -> Result<(bool, Value), Paystac
     Ok((success, body))
 }
 
+/// Check that a secret key is accepted by Paystack without moving money.
+/// Uses the read-only balance endpoint.
+pub async fn verify_key(
+    http: &reqwest::Client,
+    base: &str,
+    secret: &str,
+) -> Result<(), PaystackError> {
+    let response = http
+        .get(format!("{}/balance", base.trim_end_matches('/')))
+        .bearer_auth(secret)
+        .send()
+        .await
+        .map_err(|e| PaystackError::Transport(format!("could not reach payment provider: {e}")))?;
+    let (_, body) = read_json(response).await?;
+    if body.get("status").and_then(Value::as_bool) == Some(true) {
+        Ok(())
+    } else {
+        Err(PaystackError::Rejected(message_from_body(
+            &body,
+            "provider rejected the key",
+        )))
+    }
+}
+
 pub async fn initialize_card(
     http: &reqwest::Client,
     base: &str,

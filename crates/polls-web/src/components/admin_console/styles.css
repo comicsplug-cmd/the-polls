@@ -88,3 +88,30 @@
   .admin-lookup-form { grid-template-columns: 1fr; }
   .admin-section .section-heading { display: flex; }
 }
+
+/* Integration keys and Google sign-in */
+.admin-google-signin { margin-top: var(--space-5); }
+.admin-google-signin .button { text-align: center; }
+.admin-google-signin .muted { margin: 10px 0 0; font-size: 13px; }
+.admin-or { display: flex; align-items: center; gap: 12px; margin: 18px 0 0; color: var(--muted); font: 700 11px var(--mono); text-transform: uppercase; letter-spacing: .08em; }
+.admin-or span { white-space: nowrap; }
+.admin-or::before, .admin-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.admin-secret-card { display: grid; gap: 12px; align-content: start; }
+.secret-status { margin: 0; padding: 0; display: grid; gap: 8px; }
+.secret-status div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.secret-status dt { color: var(--muted); font: 700 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; }
+.secret-status dd { margin: 0; display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; text-align: right; }
+.secret-status small { color: var(--muted); font-size: 12px; }
+.admin-secret-form { display: grid; gap: 6px; }
+.admin-secret-form .input { margin-bottom: 4px; }
+.admin-secret-form textarea.input { min-height: 84px; resize: vertical; font: 14px/1.4 var(--sans); }
+.admin-secret-note { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.admin-secret-note code { font: 12px var(--mono); }
+
+/* Race filter tabs and pagination in the console */
+.admin-filter-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: var(--space-4) 0 10px; }
+.admin-filter-tab { padding: 7px 12px; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); font: 700 12px var(--mono); text-decoration: none; text-transform: uppercase; letter-spacing: .04em; }
+.admin-filter-tab:hover { background: var(--paper-2); }
+.admin-filter-tab.is-active { background: var(--green-deep); color: #fff; }
+.admin-range { margin: 0 0 10px; font-size: 13px; }
+.admin-bulk-form { margin: 0 0 14px; }

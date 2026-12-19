@@ -138,3 +138,32 @@
 @media (max-width: 370px) {
   .ballot-steps li { flex-direction: column; gap: 3px; text-align: center; }
 }
+
+/* Race directory: Senate, House of Representatives, State House of Assembly */
+.race-directory { display: grid; gap: 14px; margin-top: var(--space-4); }
+.race-directory-filter { display: grid; gap: 6px; max-width: 560px; }
+.race-directory-filter .field-label { margin: 0; }
+.race-directory-filter .muted { margin: 0; font-size: 13px; }
+.race-state-group { border: 2px solid var(--ink); background: var(--paper); box-shadow: var(--shadow-sm); }
+.race-state-group[hidden] { display: none; }
+.race-state-group summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px; padding: 12px 16px; }
+.race-state-group summary::-webkit-details-marker { display: none; }
+.race-state-group summary:hover { background: var(--paper-2); }
+.race-state-name { color: var(--ink); font: 900 16px/1.2 var(--sans); letter-spacing: -.01em; text-transform: uppercase; }
+.race-state-name::before { content: "▸ "; color: var(--green-deep); }
+.race-state-group[open] .race-state-name::before { content: "▾ "; }
+.race-state-count { color: var(--muted); font: 700 12px var(--mono); white-space: nowrap; }
+.race-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.race-list-item { border-bottom: 1px solid var(--line-soft); }
+.race-list-item:last-child { border-bottom: 0; }
+.race-list-item[hidden] { display: none; }
+.race-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; color: var(--ink); text-decoration: none; }
+.race-row:hover { background: var(--paper-2); }
+.race-row-main { display: grid; gap: 2px; min-width: 0; }
+.race-row-title { color: var(--ink); font-size: 14px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.race-row-meta { color: var(--muted); font: 12px/1.4 var(--mono); }
+.race-row-arrow { color: var(--green-deep); font-weight: 900; }
+@media (max-width: 640px) {
+  .race-state-name { font-size: 14px; }
+  .race-row { padding: 10px 12px; }
+}

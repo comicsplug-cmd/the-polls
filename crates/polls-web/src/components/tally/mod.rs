@@ -30,7 +30,13 @@ pub fn render(view: &TallyView<'_>) -> Html {
     let eyebrow = logic::eyebrow(is_empty, view.compact);
     let caption = logic::caption(is_empty, view.live_refresh.is_some(), view.archived);
 
+    let watermark_count = if view.compact { 12 } else { 40 };
     let body = html! {
+        div class="not-inec-watermark" aria-hidden="true" {
+            @for _ in 0..watermark_count {
+                span { "NOT INEC" }
+            }
+        }
         div class="section-heading tally-heading" {
             div {
                 p class="eyebrow" { (eyebrow) }
@@ -67,7 +73,12 @@ pub fn render(view: &TallyView<'_>) -> Html {
                 @for row in &shown {
                     @let share = share_percent(row.total, view.tally.total_counted);
                     @let is_leader = leaders.iter().any(|leader| leader.party == row.party);
-                    li class={"tally-row" @if is_leader { " tally-row-leader" }} {
+                    li class={"tally-row" @if is_leader { " tally-row-leader" }}
+                        data-party=(row.party)
+                        data-name=(row.name)
+                        data-total=(row.total)
+                        data-share=(share)
+                    {
                         div class="tally-label" {
                             span class="party-tag" { (row.party) }
                             span class="candidate-tally-name" {
@@ -90,13 +101,19 @@ pub fn render(view: &TallyView<'_>) -> Html {
         @if view.compact && !is_empty && hidden_count > 0 {
             p class="tally-more" { "Showing the top " (shown.len()) " of " (sorted.len()) " tickets" }
         }
-        @if !view.compact && !is_empty {
-            @let text = share_text(view.tally, &view.share_url);
-            div class="share-result" {
-                button type="button" class="button button-outline button-full" data-share data-share-title=(view.tally.election) data-share-text=(text) {
-                    span aria-hidden="true" { "↗" } " Share these results"
+        @if !view.compact {
+            div class="tally-actions" {
+                button type="button" class="button button-outline button-full" data-export-button {
+                    span aria-hidden="true" { "⤓" } " Export result image"
                 }
-                p class="share-note" data-share-note aria-live="polite" { "Shares the current count with the method disclaimer attached." }
+                p class="share-note" data-export-note aria-live="polite" { "Downloads a PNG stamped NOT INEC with the method disclaimer." }
+                @if !is_empty {
+                    @let text = share_text(view.tally, &view.share_url);
+                    button type="button" class="button button-outline button-full" data-share data-share-title=(view.tally.election) data-share-text=(text) {
+                        span aria-hidden="true" { "↗" } " Share these results"
+                    }
+                    p class="share-note" data-share-note aria-live="polite" { "Shares the current count with the method disclaimer attached." }
+                }
             }
         }
         p class="tally-caption" aria-live="polite" { (caption) }
@@ -110,12 +127,16 @@ pub fn render(view: &TallyView<'_>) -> Html {
     let region_label = format!("{} standings", view.tally.election);
     match &view.live_refresh {
         Some(url) => html! {
-            section class=(class) aria-label=(region_label) data-tally-poll data-url=(url) data-interval="30000" {
+            section class=(class) aria-label=(region_label) data-tally-poll data-url=(url) data-interval="30000"
+                data-export-tally data-export-title=(view.tally.election) data-export-total=(view.tally.total_counted)
+                data-export-updated=(view.tally.updated_at.unwrap_or(0)) data-export-url=(view.share_url) {
                 (body)
             }
         },
         None => html! {
-            section class=(class) aria-label=(region_label) {
+            section class=(class) aria-label=(region_label)
+                data-export-tally data-export-title=(view.tally.election) data-export-total=(view.tally.total_counted)
+                data-export-updated=(view.tally.updated_at.unwrap_or(0)) data-export-url=(view.share_url) {
                 (body)
             }
         },

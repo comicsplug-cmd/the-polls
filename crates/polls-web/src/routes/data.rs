@@ -6,6 +6,70 @@ use polls_core::time::now_unix;
 use polls_service::App;
 use polls_store::{StoreError, elections, tallies};
 
+/// Which family of race a poll belongs to, derived from its slug.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RaceKind {
+    President,
+    Governorship,
+    Senate,
+    House,
+    Assembly,
+    Other,
+}
+
+impl RaceKind {
+    pub fn of(slug: &str) -> Self {
+        if slug.starts_with("president") {
+            Self::President
+        } else if slug.contains("-governor-") {
+            Self::Governorship
+        } else if slug.starts_with("senate-") {
+            Self::Senate
+        } else if slug.starts_with("house-") {
+            Self::House
+        } else if slug.starts_with("assembly-") {
+            Self::Assembly
+        } else {
+            Self::Other
+        }
+    }
+
+    /// Key used by the admin console filter.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::President => "president",
+            Self::Governorship => "governor",
+            Self::Senate => "senate",
+            Self::House => "house",
+            Self::Assembly => "assembly",
+            Self::Other => "other",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        match key {
+            "president" => Some(Self::President),
+            "governor" => Some(Self::Governorship),
+            "senate" => Some(Self::Senate),
+            "house" => Some(Self::House),
+            "assembly" => Some(Self::Assembly),
+            "other" => Some(Self::Other),
+            _ => None,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::President => "President",
+            Self::Governorship => "Governorship",
+            Self::Senate => "Senate",
+            Self::House => "House of Representatives",
+            Self::Assembly => "State House of Assembly",
+            Self::Other => "Other",
+        }
+    }
+}
+
 pub struct ElectionWithTally {
     pub election: Election,
     pub tally: Tally,

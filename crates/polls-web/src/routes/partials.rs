@@ -8,7 +8,7 @@ use serde::Deserialize;
 
 use crate::components::tally::{self, TallyView};
 use crate::http::{html_response, internal_error};
-use crate::routes::data::{ElectionWithTally, load_all};
+use crate::routes::data::{ElectionWithTally, RaceKind, load_all};
 use crate::routes::public::{finder_polls, grid_wrapper};
 use crate::shared::layout::absolute_url;
 use crate::state::WebState;
@@ -48,7 +48,7 @@ async fn grid_inner(
         "state" => {
             let governorship: Vec<ElectionWithTally> = items
                 .into_iter()
-                .filter(|item| !item.election.slug.starts_with("president"))
+                .filter(|item| RaceKind::of(&item.election.slug) == RaceKind::Governorship)
                 .collect();
             let finder = finder_polls(&governorship);
             let matched: Vec<String> = match query {

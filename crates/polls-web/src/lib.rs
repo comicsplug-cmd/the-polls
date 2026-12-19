@@ -59,6 +59,7 @@ pub fn build_router(state: WebState) -> Router {
         .route("/admin/login", post(routes::admin::login))
         .route("/admin/logout", post(routes::admin::logout))
         .route("/admin/settings", post(routes::admin::set_setting))
+        .route("/admin/rosters/verify", post(routes::admin::verify_rosters))
         .route(
             "/admin/elections/{slug}/roster",
             post(routes::admin::set_roster),
@@ -79,6 +80,27 @@ pub fn build_router(state: WebState) -> Router {
         )
         .route("/admin/lookup", post(routes::admin::lookup))
         .route("/admin/accounts", post(routes::admin::create_account))
+        .route(
+            "/admin/secrets/paystack",
+            post(routes::admin::save_paystack_keys),
+        )
+        .route(
+            "/admin/secrets/paystack/clear",
+            post(routes::admin::clear_paystack_keys),
+        )
+        .route(
+            "/admin/secrets/google",
+            post(routes::admin::save_google_config),
+        )
+        .route(
+            "/admin/secrets/google/clear",
+            post(routes::admin::clear_google_config),
+        )
+        .route("/admin/auth/google", get(routes::admin::google_start))
+        .route(
+            "/admin/auth/google/callback",
+            get(routes::admin::google_callback),
+        )
         .route("/admin/password", post(routes::admin::change_password))
         .route(
             "/admin/accounts/{id}/active",

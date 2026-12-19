@@ -497,3 +497,235 @@ pub async fn risk_signals(pool: &SqlitePool) -> Result<Vec<RiskSignalRow>, Store
         )
         .collect())
 }
+
+#[derive(Debug, Clone, FromRow)]
+pub struct SecretRow {
+    pub key: String,
+    pub ciphertext: String,
+    pub hint: String,
+    pub updated_at: i64,
+}
+
+/// Every stored secret row. Callers decrypt only the keys they need and must
+/// never log or render the ciphertext.
+pub async fn load_secrets(pool: &SqlitePool) -> Result<Vec<SecretRow>, StoreError> {
+    let rows = sqlx::query_as::<_, SecretRow>(
+        "SELECT key, ciphertext, hint, updated_at FROM admin_secrets ORDER BY key",
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows)
+}
+
+pub async fn get_secret(pool: &SqlitePool, key: &str) -> Result<Option<SecretRow>, StoreError> {
+    let row = sqlx::query_as::<_, SecretRow>(
+        "SELECT key, ciphertext, hint, updated_at FROM admin_secrets WHERE key=?",
+    )
+    .bind(key)
+    .fetch_optional(pool)
+    .await?;
+    Ok(row)
+}
+
+/// Store or replace an encrypted secret. The audit entry records only the
+/// non-sensitive hint (for example the key mode), never the value.
+pub async fn save_secret(
+    pool: &SqlitePool,
+    key: &str,
+    ciphertext: &str,
+    hint: &str,
+    actor_id: i64,
+    now: i64,
+) -> Result<(), StoreError> {
+    let mut tx = pool.begin().await?;
+    sqlx::query(
+        "INSERT INTO admin_secrets(key,ciphertext,hint,updated_by,updated_at) VALUES(?,?,?,?,?) \
+         ON CONFLICT(key) DO UPDATE SET ciphertext=excluded.ciphertext, hint=excluded.hint, \
+           updated_by=excluded.updated_by, updated_at=excluded.updated_at",
+    )
+    .bind(key)
+    .bind(ciphertext)
+    .bind(hint)
+    .bind(actor_id)
+    .bind(now)
+    .execute(&mut *tx)
+    .await?;
+    insert_audit_tx(
+        &mut tx,
+        actor_id,
+        "secret_updated",
+        key,
+        &json!({ "hint": hint }),
+        now,
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+pub async fn delete_secret(
+    pool: &SqlitePool,
+    key: &str,
+    actor_id: i64,
+    now: i64,
+) -> Result<bool, StoreError> {
+    let mut tx = pool.begin().await?;
+    let deleted = sqlx::query("DELETE FROM admin_secrets WHERE key=?")
+        .bind(key)
+        .execute(&mut *tx)
+        .await?;
+    if deleted.rows_affected() > 0 {
+        insert_audit_tx(&mut tx, actor_id, "secret_removed", key, &json!({}), now).await?;
+    }
+    tx.commit().await?;
+    Ok(deleted.rows_affected() > 0)
+}
+
+/// Read a non-boolean console configuration value (for example the Google
+/// allowlist). Boolean switches live in the same table and are read by
+/// `load_settings`.
+pub async fn get_setting(pool: &SqlitePool, key: &str) -> Result<Option<String>, StoreError> {
+    Ok(
+        sqlx::query_scalar("SELECT value FROM admin_settings WHERE key=?")
+            .bind(key)
+            .fetch_optional(pool)
+            .await?,
+    )
+}
+
+pub async fn save_text_setting(
+    pool: &SqlitePool,
+    key: &str,
+    value: &str,
+    actor_id: i64,
+    now: i64,
+) -> Result<(), StoreError> {
+    let mut tx = pool.begin().await?;
+    sqlx::query(
+        "INSERT INTO admin_settings(key,value,updated_by,updated_at) VALUES(?,?,?,?) \
+         ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_by=excluded.updated_by, updated_at=excluded.updated_at",
+    )
+    .bind(key)
+    .bind(value)
+    .bind(actor_id)
+    .bind(now)
+    .execute(&mut *tx)
+    .await?;
+    insert_audit_tx(&mut tx, actor_id, "config_changed", key, &json!({}), now).await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+pub async fn create_oauth_state(
+    pool: &SqlitePool,
+    state_hash: &str,
+    expires_at: i64,
+    now: i64,
+) -> Result<(), StoreError> {
+    sqlx::query("INSERT INTO oauth_states(state_hash,expires_at,created_at) VALUES(?,?,?)")
+        .bind(state_hash)
+        .bind(expires_at)
+        .bind(now)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// Consume a one-time OAuth state. Returns false if it is unknown, already
+/// used, or expired.
+pub async fn consume_oauth_state(
+    pool: &SqlitePool,
+    state_hash: &str,
+    now: i64,
+) -> Result<bool, StoreError> {
+    let deleted = sqlx::query("DELETE FROM oauth_states WHERE state_hash=? AND expires_at>?")
+        .bind(state_hash)
+        .bind(now)
+        .execute(pool)
+        .await?;
+    Ok(deleted.rows_affected() > 0)
+}
+
+pub async fn purge_expired_oauth_states(pool: &SqlitePool, now: i64) -> Result<(), StoreError> {
+    sqlx::query("DELETE FROM oauth_states WHERE expires_at<=?")
+        .bind(now)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// Create an admin account on first Google sign-in. The stored password hash
+/// is random and unknown, so the account can only be entered through Google
+/// until an operator sets a password.
+pub async fn create_admin_from_google(
+    pool: &SqlitePool,
+    email: &str,
+    random_password_hash: &str,
+    now: i64,
+) -> Result<i64, StoreError> {
+    let mut tx = pool.begin().await?;
+    let id = sqlx::query_scalar::<_, i64>(
+        "INSERT INTO admins(username,password_hash,active,created_at) VALUES(?,?,1,?) RETURNING id",
+    )
+    .bind(email)
+    .bind(random_password_hash)
+    .bind(now)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|e| {
+        if e.to_string().contains("UNIQUE") {
+            StoreError::Conflict("That admin account already exists")
+        } else {
+            StoreError::Database(e)
+        }
+    })?;
+    insert_audit_tx(&mut tx, id, "admin_created_google", email, &json!({}), now).await?;
+    tx.commit().await?;
+    Ok(id)
+}
+
+/// Mark every pending roster in one race family (or all races) as verified.
+/// Used after importing a published INEC list so the operator does not have
+/// to sign off hundreds of races one by one.
+pub async fn set_roster_bulk(
+    pool: &SqlitePool,
+    status: RosterStatus,
+    slug_pattern: Option<&str>,
+    actor_id: i64,
+    now: i64,
+) -> Result<u64, StoreError> {
+    let mut tx = pool.begin().await?;
+    let updated = match slug_pattern {
+        Some(pattern) => {
+            sqlx::query(
+                "UPDATE elections SET roster_status=? WHERE roster_status<>? AND slug LIKE ?",
+            )
+            .bind(status.as_str())
+            .bind(status.as_str())
+            .bind(pattern)
+            .execute(&mut *tx)
+            .await?
+        }
+        None => {
+            sqlx::query("UPDATE elections SET roster_status=? WHERE roster_status<>?")
+                .bind(status.as_str())
+                .bind(status.as_str())
+                .execute(&mut *tx)
+                .await?
+        }
+    };
+    let count = updated.rows_affected();
+    if count > 0 {
+        insert_audit_tx(
+            &mut tx,
+            actor_id,
+            "roster_bulk_changed",
+            slug_pattern.unwrap_or("all"),
+            &json!({ "roster_status": status.as_str(), "count": count }),
+            now,
+        )
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(count)
+}
