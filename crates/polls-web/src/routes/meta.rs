@@ -8,7 +8,7 @@ use crate::state::WebState;
 pub async fn robots(State(state): State<WebState>) -> Response {
     let base = state.app.config.public_base_url.trim_end_matches('/');
     let body = format!(
-        "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /admin/\nDisallow: /find\nDisallow: /find/\nSitemap: {base}/sitemap.xml\n"
+        "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /admin/\nDisallow: /find\nDisallow: /find/\nDisallow: /receipt\nDisallow: /receipt/\nDisallow: /api/\nSitemap: {base}/sitemap.xml\n"
     );
     (
         StatusCode::OK,

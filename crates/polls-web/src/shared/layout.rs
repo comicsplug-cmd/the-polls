@@ -54,7 +54,32 @@ pub fn full_title(title: &str) -> String {
 pub fn page(config: &Config, meta: &PageMeta<'_>, content: Html) -> Html {
     let canonical = absolute_url(config, meta.canonical_path);
     let og_image = absolute_url(config, "/og-image.png");
+    let base = config.public_base_url.trim_end_matches('/');
     let title = full_title(meta.title);
+    let structured = serde_json::json!({
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "WebSite",
+                "@id": format!("{base}/#website"),
+                "name": "The Polls",
+                "url": format!("{base}/"),
+                "description": meta.description,
+                "inLanguage": "en-NG",
+                "publisher": { "@id": format!("{base}/#organization") }
+            },
+            {
+                "@type": "Organization",
+                "@id": format!("{base}/#organization"),
+                "name": config.operator_name,
+                "url": format!("{base}/"),
+                "email": config.support_email
+            }
+        ]
+    });
+    let structured = serde_json::to_string(&structured)
+        .unwrap_or_default()
+        .replace('<', "\\u003c");
     html! {
         (DOCTYPE)
         html lang="en" {
@@ -66,6 +91,9 @@ pub fn page(config: &Config, meta: &PageMeta<'_>, content: Html) -> Html {
                 meta name="theme-color" content="#07301f";
                 @if meta.noindex {
                     meta name="robots" content="noindex, nofollow, noarchive";
+                } @else {
+                    meta name="robots" content="index, follow, max-image-preview:large";
+                    script type="application/ld+json" { (maud::Html::from_already_escaped(structured.clone())) }
                 }
                 link rel="canonical" href=(canonical);
                 link rel="icon" href="/favicon.svg" type="image/svg+xml";
@@ -76,10 +104,15 @@ pub fn page(config: &Config, meta: &PageMeta<'_>, content: Html) -> Html {
                 meta property="og:description" content=(meta.description);
                 meta property="og:url" content=(canonical);
                 meta property="og:image" content=(og_image);
+                meta property="og:image:type" content="image/png";
+                meta property="og:image:width" content="1200";
+                meta property="og:image:height" content="630";
+                meta property="og:image:alt" content="The Polls — independent Nigerian mock poll. Not INEC.";
                 meta name="twitter:card" content="summary_large_image";
                 meta name="twitter:title" content=(title);
                 meta name="twitter:description" content=(meta.description);
                 meta name="twitter:image" content=(og_image);
+                meta name="twitter:image:alt" content="The Polls — independent Nigerian mock poll. Not INEC.";
                 link rel="stylesheet" href="/assets/app.css";
                 script src="/assets/app.js" defer {}
             }

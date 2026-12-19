@@ -1,4 +1,4 @@
-{$POLL_DOMAIN}, www.{$POLL_DOMAIN} {
+{$POLL_DOMAIN} {
 	encode zstd gzip
 
 	# Every path goes to the single Rust binary; it serves pages, JSON API,
@@ -12,4 +12,10 @@
 	# Access logging stays disabled: Paystack puts its private reference in
 	# the callback query string. Caddy's default is no access log; do not
 	# enable query-string logging.
+}
+
+# Canonical host is the apex; www redirects permanently so search engines see
+# one URL for every page. Caddy still issues a certificate for www automatically.
+www.{$POLL_DOMAIN} {
+	redir https://{$POLL_DOMAIN}{uri} permanent
 }

@@ -261,8 +261,8 @@ async fn home_inner(state: &WebState) -> Result<Response, polls_store::StoreErro
         }
     };
     let meta = PageMeta::new(
-        "",
-        "An independent Nigerian paid mock poll. Not INEC, not an official election, and not a scientific poll.",
+        "The Polls — Nigerian Mock Poll 2027",
+        "Independent Nigerian paid mock poll for the 2027 presidential and governorship elections. Follow live mock-poll counts and receipts. Not INEC, not an official election.",
         "/",
     );
     Ok(page_response(state, StatusCode::OK, &meta, content))
@@ -348,7 +348,7 @@ async fn federal_inner(state: &WebState) -> Result<Response, polls_store::StoreE
         }
     };
     let meta = PageMeta::new(
-        "Federal mock polls",
+        "Federal mock polls 2027",
         "Federal races in this independent mock poll: President, Senate and House of Representatives. Not INEC and not official elections.",
         "/federal",
     );
@@ -436,7 +436,7 @@ async fn state_inner(
         }
     };
     let meta = PageMeta::new(
-        "State mock polls",
+        "State mock polls 2027",
         "State races in this independent mock poll: governorship races state by state, with State House of Assembly races grouped here. Not INEC and not official elections.",
         "/state",
     );

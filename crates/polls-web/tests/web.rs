@@ -238,9 +238,14 @@ fn assert_page_shell(body: &str) {
     assert!(body.contains("id=\"main-content\""));
     assert!(body.contains("<script src=\"/assets/app.js\" defer></script>"));
     assert_eq!(
-        body.matches("<script").count(),
+        body.matches("<script src=\"/assets/app.js\" defer></script>")
+            .count(),
         1,
-        "only the deferred external script may appear"
+        "the deferred external script must appear once"
+    );
+    assert!(
+        body.matches("<script").count() <= 2,
+        "only the external script and one JSON-LD data block may appear"
     );
     assert!(
         !body.contains(" style=\""),
@@ -349,6 +354,21 @@ async fn public_pages_render_with_security_headers_and_one_h1() {
             "{uri} canonical URL"
         );
         assert!(body.contains("og:title"), "{uri} social metadata");
+        if uri == "/find" {
+            assert!(
+                body.contains("name=\"robots\" content=\"noindex"),
+                "{uri} lookup page is noindex"
+            );
+        } else {
+            assert!(
+                body.contains("name=\"robots\" content=\"index, follow, max-image-preview:large\""),
+                "{uri} indexable robots meta"
+            );
+            assert!(
+                body.contains("application/ld+json") && body.contains("\"@type\":\"WebSite\""),
+                "{uri} JSON-LD structured data"
+            );
+        }
     }
 }
 
