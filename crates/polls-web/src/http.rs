@@ -237,7 +237,7 @@ pub async fn security_headers(request: Request, next: Next) -> Response {
     } else if !headers.contains_key(header::CACHE_CONTROL) {
         headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     }
-    if path.starts_with("/admin") {
+    if path.starts_with("/admin") || path.starts_with("/partials/") {
         headers.insert(
             header::HeaderName::from_static("x-robots-tag"),
             HeaderValue::from_static("noindex, nofollow, noarchive"),

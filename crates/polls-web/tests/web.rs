@@ -475,8 +475,13 @@ async fn find_redirects_normalised_references_and_explains_bad_input() {
 #[tokio::test]
 async fn fragments_refresh_grid_and_tally() {
     let env = setup().await;
-    let (status, _, body) = read(get(&env, "/partials/grid/home").await).await;
+    let response = get(&env, "/partials/grid/home").await;
+    let (status, headers, body) = read(response).await;
     assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        header_value(&headers, "x-robots-tag"),
+        "noindex, nofollow, noarchive"
+    );
     assert!(body.contains("grid-live"));
     assert!(body.contains("data-tally-poll"));
     assert!(body.contains("President of Nigeria"));
@@ -804,6 +809,8 @@ async fn assets_and_metadata_are_served_with_expected_headers() {
     assert_eq!(status, StatusCode::OK);
     assert!(header_value(&headers, "content-type").starts_with("text/plain"));
     assert!(body.contains("Disallow: /admin"));
+    assert!(body.contains("Disallow: /receipt"));
+    assert!(body.contains("Disallow: /partials/"));
     assert!(body.contains("Sitemap: https://polls.example/sitemap.xml"));
 
     let (status, headers, body) = read(get(&env, "/sitemap.xml").await).await;
