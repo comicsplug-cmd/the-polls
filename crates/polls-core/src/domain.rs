@@ -385,8 +385,12 @@ pub fn new_receipt_id() -> String {
     format!("pr_{}", random_hex::<16>())
 }
 
+/// Paystack transaction reference. Only `-`, `.`, `=` and alphanumeric
+/// characters are allowed by Paystack's initialize endpoint; an underscore
+/// makes card checkout fail with an invalid-reference error while the transfer
+/// charge endpoint may still accept it.
 pub fn new_payment_reference() -> String {
-    format!("poll_{}", random_hex::<16>())
+    format!("poll-{}", random_hex::<16>())
 }
 
 pub fn vote_code_prefix(close_at: i64) -> String {
@@ -617,6 +621,19 @@ mod tests {
         assert_ne!(a, other_election);
         assert!(a.starts_with("TP27-"));
         assert_eq!(a.len(), 4 + 1 + 8 + 1 + 8);
+    }
+
+    #[test]
+    fn payment_reference_uses_only_paystack_allowed_characters() {
+        let reference = new_payment_reference();
+        assert!(reference.starts_with("poll-"));
+        assert!(
+            reference
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'=')),
+            "reference contains characters Paystack rejects: {reference}"
+        );
+        assert!(!reference.contains('_'));
     }
 
     #[test]

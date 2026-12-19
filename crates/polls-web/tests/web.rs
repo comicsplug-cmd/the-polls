@@ -1577,6 +1577,13 @@ async fn checkout_email_uses_a_paystack_accepted_domain() {
     let domain = email.split_once('@').unwrap().1.to_owned();
     assert_eq!(domain, "thepolls.site");
     assert!(!domain.ends_with(".invalid"));
+    // Paystack's initialize endpoint only allows - . = and alphanumerics.
+    let reference = payloads.last().unwrap()["reference"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(reference.starts_with("poll-"), "reference was {reference}");
+    assert!(!reference.contains('_'), "underscore breaks card checkout");
 
     let env = setup_with(&[
         ("PUBLIC_BASE_URL", "https://thepolls.site"),

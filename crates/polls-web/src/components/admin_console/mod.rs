@@ -470,7 +470,7 @@ fn lookup_section(data: &DashboardData<'_>) -> Html {
             form class="admin-lookup-form" method="post" action="/admin/lookup" data-busy-label="Looking up…" {
                 (csrf_field(data.csrf))
                 label class="sr-only" for="payment-reference" { "Private Paystack reference" }
-                input class="input" id="payment-reference" name="reference" placeholder="poll_…" autocomplete="off" required;
+                input class="input" id="payment-reference" name="reference" placeholder="poll-…" autocomplete="off" required;
                 button type="submit" class="button button-dark" { "Look up" }
             }
             @if let Some(lookup) = data.lookup {
