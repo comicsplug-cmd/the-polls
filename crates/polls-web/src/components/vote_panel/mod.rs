@@ -50,7 +50,7 @@ pub fn render(data: &VotePanelData<'_>) -> Html {
                 div class="locked-checkout" {
                     p class="eyebrow" { "PAYMENT" }
                     strong { "Secure payment is locked until voting opens." }
-                    span { "When open, choose card or Pay with Transfer. The ₦100 base price and Paystack fee will be shown before payment." }
+                    span { "When open, payment is by bank transfer only. The exact amount to transfer is shown on your receipt." }
                 }
             }
         };
@@ -65,7 +65,7 @@ pub fn render(data: &VotePanelData<'_>) -> Html {
             }
             p class="form-lede" {
                 "Select one candidate from the official source list. A ballot costs " strong { "₦100" }
-                " plus Paystack’s fee, shown before you confirm."
+                " plus an estimated " strong { (logic::transfer_fee_note()) } " fee. You will see the exact amount to transfer on your receipt."
             }
             @if data.candidates.is_empty() {
                 p class="empty-candidate-list" { "Candidate names will appear here after the roster has been published and checked." }
@@ -103,7 +103,7 @@ pub fn render(data: &VotePanelData<'_>) -> Html {
             }
             div class="vote-extras" {
                 h3 { "Payment and location" }
-                p class="form-help" { "Location is optional. Paystack hosts the secure payment page; candidate choice is never sent to Paystack." }
+                p class="form-help" { "Payment is by one-time bank transfer. Location is optional; candidate choice is never sent to Paystack." }
                 label class="field-label" for="country" { "Country " span { "Optional" } }
                 select class="input" id="country" name="country_code" {
                     (option("", "Not specified"))
@@ -118,28 +118,15 @@ pub fn render(data: &VotePanelData<'_>) -> Html {
                         (option(code, name))
                     }
                 }
-                fieldset class="channel-select" {
-                    legend class="field-label" { "Choose a payment method" }
-                    label class="channel-option" {
-                        input type="radio" name="channel" value="card" checked;
-                        span {
-                            strong { "Paystack checkout" }
-                            small { "Card, bank transfer or USSD, whichever Paystack enables; the fee is shown before you pay." }
-                        }
-                    }
-                    label class="channel-option" {
-                        input type="radio" name="channel" value="transfer";
-                        span {
-                            strong { "Pay with Transfer" }
-                            small { "One-time account, valid for one hour. " (logic::transfer_total_note()) }
-                        }
-                    }
+                div class="transfer-notice" {
+                    strong { "Pay with Transfer only" }
+                    span { (logic::transfer_total_note()) " The exact amount, bank, and one-time account appear on your receipt." }
                 }
             }
             div class="checkout-step" {
                 h3 { "Review and continue" }
                 p class="price-note" {
-                    strong { "₦100 base ballot price." } " Paystack’s fee is added to your total and shown before you confirm payment."
+                    strong { "₦100 base ballot price." } " Paystack’s fee makes the transfer total " (logic::transfer_total_amount()) ". The exact amount is repeated on your receipt."
                 }
                 label class="terms-check" {
                     input type="checkbox" name="accepted_terms" value="1" required;

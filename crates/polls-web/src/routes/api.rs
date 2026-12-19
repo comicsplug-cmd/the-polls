@@ -2,7 +2,7 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::Response;
 use polls_core::config::{Config, DEFAULT_TERMS_VERSION};
-use polls_core::domain::{Election, PollState, poll_state, public_status};
+use polls_core::domain::{Channel, Election, PollState, poll_state, public_status};
 use polls_core::money::BASE_AMOUNT_KOBO;
 use polls_core::time::now_unix;
 use polls_service::App;
@@ -237,6 +237,10 @@ pub async fn vote_init_json(
         return crate::http::api_rate_limited(limited.retry_after);
     }
     let device = crate::http::header_str(&headers, "x-device-token");
+    // Card/hosted checkout is retired; ignore any stale client channel and
+    // settle on Pay with Transfer for every ballot.
+    let mut request = request;
+    request.channel = Channel::Transfer;
     match polls_service::vote::init_vote(&state.app, &request, device).await {
         Ok(outcome) => match outcome {
             polls_service::vote::VoteInitOutcome::CardRedirect { receipt_id, url } => api_json(
@@ -255,7 +259,7 @@ pub async fn vote_init_json(
                 receipt_id,
                 instructions,
             } => {
-                let requested = polls_core::money::transfer_gross_up(BASE_AMOUNT_KOBO);
+                let requested = instructions.amount_kobo;
                 api_json(
                     StatusCode::OK,
                     json!({

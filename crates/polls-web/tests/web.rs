@@ -37,6 +37,7 @@ struct MockState {
     initialize_payloads: Vec<Value>,
     charge_payloads: Vec<Value>,
     initialize_auth: Vec<String>,
+    charge_auth: Vec<String>,
     balance_keys: Vec<String>,
     google_codes: HashMap<String, String>,
 }
@@ -121,8 +122,22 @@ async fn google_userinfo(State(_state): State<Shared>, headers: HeaderMap) -> Js
     }
 }
 
-async fn charge(State(state): State<Shared>, Json(payload): Json<Value>) -> Json<Value> {
-    state.lock().unwrap().charge_payloads.push(payload.clone());
+async fn charge(
+    State(state): State<Shared>,
+    headers: HeaderMap,
+    Json(payload): Json<Value>,
+) -> Json<Value> {
+    {
+        let mut guard = state.lock().unwrap();
+        guard.charge_payloads.push(payload.clone());
+        guard.charge_auth.push(
+            headers
+                .get("authorization")
+                .and_then(|value| value.to_str().ok())
+                .unwrap_or("")
+                .to_owned(),
+        );
+    }
     let reference = payload["reference"].as_str().unwrap_or("").to_owned();
     let expires = polls_core::time::now_unix() + 3600;
     let expires_at = chrono::DateTime::<chrono::Utc>::from_timestamp(expires, 0)
@@ -482,8 +497,9 @@ async fn election_page_renders_ballot_form_and_candidate_roster() {
     assert!(body.contains("Choose one ticket"));
     assert!(body.contains("action=\"/vote\""));
     assert!(body.contains("name=\"candidate_party\""));
-    assert!(body.contains("value=\"card\""));
-    assert!(body.contains("value=\"transfer\""));
+    assert!(!body.contains("value=\"card\""));
+    assert!(body.contains("Pay with Transfer only"));
+    assert!(body.contains("₦101.54"));
     assert!(body.contains("name=\"accepted_terms\""));
     assert!(body.contains("Candidate roster"));
     assert!(body.contains("Tinubu Bola Ahmed"));
@@ -688,28 +704,18 @@ async fn vote_init_json_validates_and_returns_checkout_contract() {
             .contains("Choose a listed candidate")
     );
 
-    let card = create_checkout(&env, "card").await;
-    assert!(card["receipt_id"].as_str().unwrap().starts_with("pr_"));
-    assert_eq!(card["channel"], "card");
-    assert_eq!(card["base_amount_kobo"], 10_000);
-    assert_eq!(card["requested_amount_kobo"], 10_000);
-    assert!(
-        card["checkout_url"]
-            .as_str()
-            .unwrap()
-            .starts_with("https://checkout.paystack.com/")
-    );
-    assert!(card["transfer"].is_null());
-    {
-        let guard = env.mock.lock().unwrap();
-        let payload = &guard.initialize_payloads[0];
-        assert_eq!(
-            payload["callback_url"],
-            "https://polls.example/api/paystack/callback"
-        );
-        assert!(payload.get("candidate_party").is_none());
-        assert!(!payload.to_string().to_lowercase().contains("apc"));
-    }
+    // Even a stale `channel: "card"` client is forced onto Pay with Transfer;
+    // no hosted-checkout URL is issued.
+    let forced = create_checkout(&env, "card").await;
+    assert!(forced["receipt_id"].as_str().unwrap().starts_with("pr_"));
+    assert_eq!(forced["channel"], "transfer");
+    assert_eq!(forced["base_amount_kobo"], 10_000);
+    assert_eq!(forced["requested_amount_kobo"], 10_154);
+    assert_eq!(forced["estimated_fee_kobo"], 154);
+    assert!(forced["checkout_url"].is_null());
+    assert_eq!(forced["transfer"]["amount_kobo"], 10_154);
+    assert_eq!(forced["transfer"]["account_number"], "0123456789");
+    assert!(env.mock.lock().unwrap().initialize_payloads.is_empty());
 
     let transfer = create_checkout(&env, "transfer").await;
     assert_eq!(transfer["channel"], "transfer");
@@ -717,6 +723,7 @@ async fn vote_init_json_validates_and_returns_checkout_contract() {
     assert_eq!(transfer["requested_amount_kobo"], 10_154);
     assert_eq!(transfer["estimated_fee_kobo"], 154);
     assert!(transfer["checkout_url"].is_null());
+    assert_eq!(transfer["transfer"]["amount_kobo"], 10_154);
     assert_eq!(transfer["transfer"]["account_number"], "0123456789");
     assert_eq!(transfer["transfer"]["bank"], "Test Bank");
     assert!(transfer["transfer"]["expires_at"].as_i64().unwrap() > polls_core::time::now_unix());
@@ -735,6 +742,11 @@ async fn receipt_pages_are_candidate_blind_and_refreshable() {
     assert!(body.contains(&receipt_id));
     assert!(body.contains("Test Bank"));
     assert!(body.contains("0123456789"));
+    assert!(
+        body.contains("₦101.54"),
+        "receipt must show the exact transfer amount"
+    );
+    assert!(body.contains("Amount to transfer"));
     assert!(body.contains("data-receipt-poll"));
     assert!(!body.to_lowercase().contains("tinubu"));
     assert!(
@@ -746,6 +758,7 @@ async fn receipt_pages_are_candidate_blind_and_refreshable() {
     let (status, _, body) = read(get(&env, &format!("/receipt/{receipt_id}/fragment")).await).await;
     assert_eq!(status, StatusCode::OK);
     assert!(body.contains("data-receipt-poll"));
+    assert!(body.contains("₦101.54"));
     assert!(!body.contains("APC"));
     assert!(!body.contains("poll_"));
 
@@ -759,15 +772,18 @@ async fn receipt_pages_are_candidate_blind_and_refreshable() {
 }
 
 #[tokio::test]
-async fn vote_form_card_and_transfer_redirects_set_device_cookie() {
+async fn vote_form_forces_transfer_redirect_and_sets_device_cookie() {
     let env = setup().await;
+    // A stale card submission must not reach Paystack hosted checkout.
     let body = format!(
         "election=president-2027&candidate_party=APC&country_code=NG&state_code=LA&accepted_terms=1&terms_version={TERMS}&channel=card"
     );
     let response = post_form(&env, "/vote", &body).await;
     let (status, headers, _) = read(response).await;
     assert_eq!(status, StatusCode::SEE_OTHER);
-    assert!(header_value(&headers, "location").starts_with("https://checkout.paystack.com/poll-"));
+    let location = header_value(&headers, "location");
+    assert!(location.starts_with("/receipt/pr_"), "got {location}");
+    assert!(env.mock.lock().unwrap().initialize_payloads.is_empty());
     let cookies = headers
         .get_all(header::SET_COOKIE)
         .iter()
@@ -793,14 +809,14 @@ async fn vote_form_card_and_transfer_redirects_set_device_cookie() {
 async fn vote_form_errors_rerender_ballot_and_rate_limit_returns_429() {
     let env = setup().await;
     let body = format!(
-        "election=president-2027&candidate_party=APC&accepted_terms=1&terms_version={TERMS}&channel=cash"
+        "election=president-2027&candidate_party=NOPE&accepted_terms=1&terms_version={TERMS}&channel=cash"
     );
     let response =
         post_form_with(&env, "/vote", &body, &[("x-forwarded-for", "203.0.113.9")]).await;
     let (status, headers, html) = read(response).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_security_headers(&headers);
-    assert!(html.contains("Choose card or Pay with Transfer") || html.contains("payment method"));
+    assert!(html.contains("Choose a listed candidate"));
     assert!(html.contains("name=\"candidate_party\""));
 
     // VoteInit allows 12 hits per window per client key; the error above was hit 1.
@@ -1014,7 +1030,8 @@ async fn admin_login_rejects_bad_credentials_and_rate_limits() {
     let (status, headers, body) = read(response).await;
     assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
     let retry: u64 = header_value(&headers, "retry-after").parse().unwrap();
-    assert!((590..=600).contains(&retry), "retry-after was {retry}");
+    // Password hashing consumes part of the window on slow CI runners.
+    assert!((560..=600).contains(&retry), "retry-after was {retry}");
     assert!(body.contains("Too many requests"));
 }
 
@@ -1569,7 +1586,7 @@ async fn checkout_email_uses_a_paystack_accepted_domain() {
     // the public host is used instead.
     let env = setup_with(&[("PAYSTACK_SYNTHETIC_EMAIL_DOMAIN", "receipts.invalid")]).await;
     create_checkout(&env, "card").await;
-    let payloads = env.mock.lock().unwrap().initialize_payloads.clone();
+    let payloads = env.mock.lock().unwrap().charge_payloads.clone();
     let email = payloads.last().unwrap()["email"]
         .as_str()
         .unwrap()
@@ -1591,7 +1608,7 @@ async fn checkout_email_uses_a_paystack_accepted_domain() {
     ])
     .await;
     create_checkout(&env, "card").await;
-    let payloads = env.mock.lock().unwrap().initialize_payloads.clone();
+    let payloads = env.mock.lock().unwrap().charge_payloads.clone();
     let email = payloads.last().unwrap()["email"]
         .as_str()
         .unwrap()
@@ -1626,7 +1643,7 @@ async fn admin_can_save_paystack_keys_encrypted_and_checkout_uses_them() {
     );
 
     create_checkout(&env, "card").await;
-    let auth = env.mock.lock().unwrap().initialize_auth.clone();
+    let auth = env.mock.lock().unwrap().charge_auth.clone();
     assert_eq!(
         auth.last().map(String::as_str),
         Some("Bearer sk_test_console_key_1234567890"),

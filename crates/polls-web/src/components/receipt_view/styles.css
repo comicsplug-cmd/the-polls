@@ -17,12 +17,15 @@
 .transfer-card .eyebrow { margin-bottom: 8px; }
 .transfer-card h2 { font: 900 24px/1.1 var(--sans); letter-spacing: -.01em; text-transform: uppercase; }
 .transfer-card p:not(.eyebrow) { color: #31473a; font-size: 13px; }
+.transfer-amount { margin: 12px 0 0; padding: 12px; border: 2px dashed var(--ink); background: var(--paper); color: var(--ink); font-size: 14px; }
+.transfer-amount strong { color: var(--green-deep); font: 900 26px/1.1 var(--sans); }
 .transfer-details { margin: 16px 0; padding: 10px 12px; background: var(--surface-sunken); }
 .transfer-details div { padding: 8px 0; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 15px; }
 .transfer-details div:last-child { border-bottom: 0; }
 .transfer-details dt { color: var(--muted); font-size: 13px; }
 .transfer-details dd { margin: 0; color: var(--green-deep); font-size: 13px; text-align: right; }
 .transfer-details .account-number { font: 700 17px var(--mono); letter-spacing: .08em; }
+.transfer-details .amount { font: 900 20px var(--sans); }
 @media (max-width: 640px) {
   .receipt-page { width: min(100% - 36px, 520px); padding-top: var(--space-7); padding-bottom: var(--space-7); }
   .receipt-details { padding-inline: 10px; }

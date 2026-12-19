@@ -1,6 +1,6 @@
 //! Vote initialisation: validate the request, create a pending ballot and
-//! payment, start the provider checkout, and return either a card redirect or
-//! transfer instructions.
+//! payment, start the provider checkout, and return transfer instructions.
+//! The web routes force the transfer channel; card-hosted checkout is retired.
 
 use chrono::{DateTime, Utc};
 use polls_core::config::DEFAULT_TERMS_VERSION;
@@ -22,6 +22,7 @@ use crate::state::App;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct TransferInstructions {
+    pub amount_kobo: i64,
     pub bank: Option<String>,
     pub account_name: Option<String>,
     pub account_number: Option<String>,
@@ -250,6 +251,7 @@ pub async fn init_vote(
             Ok(VoteInitOutcome::Transfer {
                 receipt_id,
                 instructions: TransferInstructions {
+                    amount_kobo: requested,
                     bank,
                     account_name: data.account_name,
                     account_number: data.account_number,

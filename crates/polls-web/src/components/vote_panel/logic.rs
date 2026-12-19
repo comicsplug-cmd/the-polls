@@ -55,6 +55,19 @@ pub fn transfer_total_note() -> String {
     )
 }
 
+pub fn transfer_total_amount() -> String {
+    polls_core::money::format_naira(polls_core::money::transfer_gross_up(
+        polls_core::money::BASE_AMOUNT_KOBO,
+    ))
+}
+
+pub fn transfer_fee_note() -> String {
+    polls_core::money::format_naira(
+        polls_core::money::transfer_gross_up(polls_core::money::BASE_AMOUNT_KOBO)
+            - polls_core::money::BASE_AMOUNT_KOBO,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -89,5 +102,6 @@ mod tests {
         let note = transfer_total_note();
         assert!(note.contains("₦101.54"));
         assert!(note.contains("₦1.54"));
+        assert_eq!(transfer_fee_note(), "₦1.54");
     }
 }

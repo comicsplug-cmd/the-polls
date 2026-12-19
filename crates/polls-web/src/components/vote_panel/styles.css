@@ -33,13 +33,9 @@
 .vote-extras { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); display: grid; gap: 0; }
 .vote-extras h3, .checkout-step h3 { margin: 0 0 6px; color: var(--ink); font: 900 20px/1.1 var(--sans); letter-spacing: -.01em; text-transform: uppercase; }
 .vote-extras .field-label { margin-top: 12px; }
-.channel-select { margin: 16px 0 0; padding: 12px 0 0; border: 0; border-top: 2px solid var(--ink); display: grid; gap: 8px; }
-.channel-option { min-height: 58px; padding: 10px 12px; border: 2px solid var(--line); display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 2px 10px; align-items: center; background: var(--surface-sunken); cursor: pointer; }
-.channel-option:has(input:checked) { border-color: var(--ink); border-left: 8px solid var(--green-deep); background: #e7efdd; }
-.channel-option input { grid-row: 1 / span 2; margin: 0; accent-color: var(--green-deep); }
-.channel-option span { display: grid; gap: 2px; }
-.channel-option strong { color: var(--green-deep); font-size: 14px; }
-.channel-option small { color: var(--muted); font-size: 12px; }
+.transfer-notice { margin-top: 16px; padding: 12px; border-left: 6px solid var(--green-deep); background: var(--surface-sunken); display: grid; gap: 4px; }
+.transfer-notice strong { color: var(--green-deep); font-size: 14px; }
+.transfer-notice span { color: var(--muted); font-size: 12px; line-height: 1.5; }
 .checkout-step { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
 .price-note { margin: 8px 0 14px; padding-left: 12px; border-left: 3px solid var(--gold-rule); color: #31473a; font-size: 13px; }
 .price-note strong { color: var(--green-deep); }

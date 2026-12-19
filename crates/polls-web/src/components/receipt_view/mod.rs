@@ -1,5 +1,6 @@
 use maud::{Html, html};
 use polls_core::domain::Channel;
+use polls_core::money::{BASE_AMOUNT_KOBO, format_naira, transfer_gross_up};
 use polls_core::time::format_datetime_wat;
 use polls_store::ballots::ReceiptRecord;
 
@@ -29,6 +30,12 @@ pub fn render(receipt: &ReceiptRecord) -> Html {
     } else {
         None
     };
+    let amount_kobo = if receipt.requested_amount_kobo > 0 {
+        receipt.requested_amount_kobo
+    } else {
+        transfer_gross_up(BASE_AMOUNT_KOBO)
+    };
+    let transfer_amount = format_naira(amount_kobo);
     html! {
         section class="receipt" id="receipt" data-receipt-poll data-url=(fragment_url) data-terminal=(if terminal { "true" } else { "false" }) {
             p class="eyebrow" { "PRIVATE RECEIPT · CANDIDATE BLIND" }
@@ -40,13 +47,19 @@ pub fn render(receipt: &ReceiptRecord) -> Html {
                 div class="transfer-card" {
                     p class="eyebrow" { "TEMPORARY PAYSTACK ACCOUNT" }
                     h2 { "Complete your transfer" }
+                    p class="transfer-amount" {
+                        "Transfer exactly "
+                        strong { (transfer_amount) }
+                        " to the account below."
+                    }
                     dl class="transfer-details" {
+                        div { dt { "Amount to transfer" } dd class="amount" { (transfer_amount) } }
                         div { dt { "Bank" } dd { (receipt.transfer_bank.as_deref().unwrap_or("Paystack Transfer")) } }
                         div { dt { "Account name" } dd { (receipt.transfer_account_name.as_deref().unwrap_or("Temporary Paystack account")) } }
                         div { dt { "Account number" } dd class="account-number" { (receipt.transfer_account_number.as_deref().unwrap_or("—")) } }
                         div { dt { "Expires" } dd { (receipt.transfer_expires_at.map(format_datetime_wat).unwrap_or_else(|| "Within one hour".into())) } }
                     }
-                    p { "Transfer the exact amount to this temporary account before it expires. A transfer arriving after the account expires is refunded." }
+                    p { "Send only " (transfer_amount) " from an account in your name before the account expires. A transfer arriving after expiry is refunded." }
                 }
             }
 

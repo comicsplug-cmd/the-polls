@@ -25,7 +25,6 @@ pub struct VoteForm {
     #[serde(default)]
     pub accepted_terms: Option<String>,
     pub terms_version: String,
-    pub channel: String,
 }
 
 pub async fn submit(
@@ -40,22 +39,6 @@ pub async fn submit(
         return html_rate_limited(&state, limited.retry_after);
     }
     let (token, new_token) = device_token(&headers);
-    let channel: Channel = match form.channel.parse() {
-        Ok(channel) => channel,
-        Err(message) => {
-            return match render_election_with_status(
-                &state,
-                &form.election,
-                Some(message),
-                StatusCode::BAD_REQUEST,
-            )
-            .await
-            {
-                Ok(response) => response,
-                Err(error) => internal_error(&state, error),
-            };
-        }
-    };
     let nonempty =
         |value: Option<String>| value.map(|v| v.trim().to_owned()).filter(|v| !v.is_empty());
     let request = VoteInitRequest {
@@ -68,7 +51,9 @@ pub async fn submit(
             Some("1" | "true" | "on" | "yes")
         ),
         terms_version: form.terms_version,
-        channel,
+        // Card/hosted checkout is retired. Force every form submission onto
+        // Pay with Transfer, even if a client posts a stale `channel` field.
+        channel: Channel::Transfer,
     };
     let outcome = init_vote(&state.app, &request, Some(&token)).await;
     match outcome {

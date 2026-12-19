@@ -147,8 +147,8 @@ PDF that was published, so no assembly races are listed for Borno.
 | `GET /` | Home: poll window, federal cards, state finder, live tallies |
 | `GET /federal`, `/state`, `/election/{slug}` | Public poll pages and ballot |
 | `GET /find`, `/receipt/{id}` | Candidate-blind ballot lookup and receipt |
-| `POST /vote` | Ballot form checkout (card redirect or transfer instructions) |
-| `POST /api/vote/init` | JSON checkout initialisation |
+| `POST /vote` | Ballot form checkout (Pay with Transfer only) |
+| `POST /api/vote/init` | JSON checkout initialisation (transfer only; stale `channel` values are ignored) |
 | `GET /partials/grid/{scope}`, `/partials/tally/{slug}` | HTML fragments refreshed by `app.js` |
 | `GET /api/health` | `degraded` + `reasons` list; `503` only when the DB is down |
 | `GET /api/health/ready` | Readiness probe (`503` only when the DB is unreachable) |
@@ -170,12 +170,13 @@ applied to every response, including errors and assets.
 
 ## Payment behavior
 
-The product price is **₦100 (10,000 kobo)**. For card, Paystack hosted checkout
-is used with the dashboard fee pass-through setting; enable paid mode only
-after card, international card and transfer totals have been rehearsed. Pay
-with Transfer uses a one-time Paystack charge account with a one-hour expiry;
-the code computes a conservative transfer gross-up (₦101.54 at the base price)
-and displays it before the customer continues. Do not use Dedicated Virtual
+The product price is **₦100 (10,000 kobo)**. Checkout is **Pay with Transfer
+only**: hosted card checkout is retired because it hung on some mobile
+browsers. Both `/vote` and `/api/vote/init` force the transfer channel even if
+a client posts `channel: "card"`. Pay with Transfer uses a one-time Paystack
+charge account with a one-hour expiry; the code computes a conservative
+transfer gross-up (₦101.54 at the base price) and shows the exact amount, bank,
+account name and account number on the receipt. Do not use Dedicated Virtual
 Accounts.
 
 Paystack transaction verification is authoritative. A ballot counts only after

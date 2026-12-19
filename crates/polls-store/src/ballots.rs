@@ -117,6 +117,7 @@ pub struct ReceiptRecord {
     pub created_at: i64,
     pub counted_at: Option<i64>,
     pub channel: Option<Channel>,
+    pub requested_amount_kobo: i64,
     pub transfer_bank: Option<String>,
     pub transfer_account_name: Option<String>,
     pub transfer_account_number: Option<String>,
@@ -136,6 +137,7 @@ pub async fn find_receipt(
         created_at: i64,
         counted_at: Option<i64>,
         channel: Option<String>,
+        requested_amount_kobo: i64,
         transfer_bank: Option<String>,
         transfer_account_name: Option<String>,
         transfer_account_number: Option<String>,
@@ -143,7 +145,8 @@ pub async fn find_receipt(
     }
     let row = sqlx::query_as::<_, Row>(
         "SELECT b.receipt_id, b.vote_code, e.title, b.status, b.created_at, b.counted_at, \
-                p.channel, p.transfer_bank, p.transfer_account_name, p.transfer_account_number, p.transfer_expires_at \
+                p.channel, COALESCE(p.requested_amount_kobo, 0) AS requested_amount_kobo, \
+                p.transfer_bank, p.transfer_account_name, p.transfer_account_number, p.transfer_expires_at \
          FROM ballots b JOIN elections e ON e.id=b.election_id \
          LEFT JOIN payments p ON p.ballot_id=b.id \
          WHERE b.receipt_id=? OR b.vote_code=?",
@@ -160,6 +163,7 @@ pub async fn find_receipt(
         created_at: r.created_at,
         counted_at: r.counted_at,
         channel: r.channel.as_deref().and_then(|c| c.parse().ok()),
+        requested_amount_kobo: r.requested_amount_kobo,
         transfer_bank: r.transfer_bank,
         transfer_account_name: r.transfer_account_name,
         transfer_account_number: r.transfer_account_number,
