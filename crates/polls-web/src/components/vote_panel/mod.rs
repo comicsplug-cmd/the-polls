@@ -123,8 +123,8 @@ pub fn render(data: &VotePanelData<'_>) -> Html {
                     label class="channel-option" {
                         input type="radio" name="channel" value="card" checked;
                         span {
-                            strong { "Card" }
-                            small { "Secure Paystack checkout; the fee is shown before you pay." }
+                            strong { "Paystack checkout" }
+                            small { "Card, bank transfer or USSD, whichever Paystack enables; the fee is shown before you pay." }
                         }
                     }
                     label class="channel-option" {

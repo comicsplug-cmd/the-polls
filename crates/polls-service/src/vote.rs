@@ -127,7 +127,7 @@ pub async fn init_vote(
     let email = format!("{reference}@{}", effective.synthetic_domain);
     let provider_result = match input.channel {
         Channel::Card => {
-            paystack::initialize_card(
+            let card_only = paystack::initialize_card(
                 &app.http,
                 &effective.paystack_api_base,
                 secret,
@@ -136,7 +136,33 @@ pub async fn init_vote(
                 BASE_AMOUNT_KOBO,
                 &effective.callback_url(),
             )
-            .await
+            .await;
+            match card_only {
+                // A merchant account without the card channel active answers
+                // "No active channel to process transaction". Rather than
+                // failing checkout, retry without restricting channels so
+                // Paystack's hosted page can offer whichever channels the
+                // account has enabled (transfer, USSD, bank, ...). Settlement
+                // accepts any hosted-checkout channel for these ballots.
+                Err(paystack::PaystackError::Rejected(message))
+                    if message.to_ascii_lowercase().contains("no active channel") =>
+                {
+                    tracing::warn!(
+                        "card channel is not active on the Paystack account; retrying hosted checkout with all active channels"
+                    );
+                    paystack::initialize_hosted(
+                        &app.http,
+                        &effective.paystack_api_base,
+                        secret,
+                        &email,
+                        &reference,
+                        BASE_AMOUNT_KOBO,
+                        &effective.callback_url(),
+                    )
+                    .await
+                }
+                other => other,
+            }
         }
         Channel::Transfer => {
             let expires_rfc3339 = DateTime::<Utc>::from_timestamp(expires_at, 0)

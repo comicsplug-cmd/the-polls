@@ -22,6 +22,30 @@ pub enum SettlementResult {
     DuplicateEvent,
 }
 
+/// Whether the channel Paystack reports is acceptable for the checkout the
+/// payer used. Hosted checkout ("card") falls back to all channels the
+/// merchant account has active when the card channel is unavailable, so it
+/// accepts any channel Paystack's hosted page can produce. The temporary
+/// transfer account is restricted to bank transfers.
+pub(crate) fn channel_matches(ballot: Channel, provider_channel: &str) -> bool {
+    match ballot {
+        Channel::Card => matches!(
+            provider_channel,
+            "card"
+                | "bank"
+                | "bank_transfer"
+                | "ussd"
+                | "qr"
+                | "mobile_money"
+                | "eft"
+                | "apple_pay"
+                | "capitec_pay"
+                | "payattitude"
+        ),
+        Channel::Transfer => matches!(provider_channel, "bank" | "bank_transfer"),
+    }
+}
+
 pub async fn settle_reference(
     app: &App,
     reference: &str,
@@ -120,10 +144,7 @@ pub async fn settle_reference(
         .unwrap_or("")
         .eq_ignore_ascii_case("NGN");
     let tx_channel = tx.channel.as_deref().unwrap_or("").to_ascii_lowercase();
-    let channel_ok = matches!(
-        (record.channel, tx_channel.as_str()),
-        (Channel::Card, "card") | (Channel::Transfer, "bank" | "bank_transfer")
-    );
+    let channel_ok = channel_matches(record.channel, &tx_channel);
     let amount_ok =
         actual_amount >= record.base_amount_kobo && actual_amount >= record.requested_amount_kobo;
     let paid_at_unix = tx.paid_at.as_deref().and_then(parse_rfc3339);
@@ -208,5 +229,21 @@ pub async fn settle_reference(
             Ok(SettlementResult::DuplicateEvent)
         }
         ApplySettlement::ClaimLost => Ok(SettlementResult::NoChange),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hosted_checkout_accepts_active_paystack_channels() {
+        assert!(channel_matches(Channel::Card, "card"));
+        assert!(channel_matches(Channel::Card, "bank_transfer"));
+        assert!(channel_matches(Channel::Card, "ussd"));
+        assert!(!channel_matches(Channel::Card, ""));
+        assert!(channel_matches(Channel::Transfer, "bank"));
+        assert!(channel_matches(Channel::Transfer, "bank_transfer"));
+        assert!(!channel_matches(Channel::Transfer, "card"));
     }
 }

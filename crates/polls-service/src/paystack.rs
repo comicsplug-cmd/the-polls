@@ -122,6 +122,39 @@ pub async fn verify_key(
     }
 }
 
+async fn initialize_transaction(
+    http: &reqwest::Client,
+    base: &str,
+    secret: &str,
+    payload: &Value,
+) -> Result<InitData, PaystackError> {
+    let response = http
+        .post(format!(
+            "{}/transaction/initialize",
+            base.trim_end_matches('/')
+        ))
+        .bearer_auth(secret)
+        .json(payload)
+        .send()
+        .await
+        .map_err(|e| PaystackError::Transport(format!("could not reach payment provider: {e}")))?;
+    let (_, body) = read_json(response).await?;
+    let envelope: Envelope<InitData> = serde_json::from_value(body)
+        .map_err(|e| PaystackError::Transport(format!("invalid provider response: {e}")))?;
+    if !envelope.status {
+        return Err(PaystackError::Rejected(
+            envelope
+                .message
+                .unwrap_or_else(|| "provider rejected checkout".into()),
+        ));
+    }
+    envelope
+        .data
+        .ok_or_else(|| PaystackError::Transport("provider response had no data".into()))
+}
+
+/// Hosted checkout restricted to the card channel (the default when the
+/// merchant account has card payments active).
 pub async fn initialize_card(
     http: &reqwest::Client,
     base: &str,
@@ -139,29 +172,30 @@ pub async fn initialize_card(
         "channels": ["card"],
         "callback_url": callback_url,
     });
-    let response = http
-        .post(format!(
-            "{}/transaction/initialize",
-            base.trim_end_matches('/')
-        ))
-        .bearer_auth(secret)
-        .json(&payload)
-        .send()
-        .await
-        .map_err(|e| PaystackError::Transport(format!("could not reach payment provider: {e}")))?;
-    let (_, body) = read_json(response).await?;
-    let envelope: Envelope<InitData> = serde_json::from_value(body)
-        .map_err(|e| PaystackError::Transport(format!("invalid provider response: {e}")))?;
-    if !envelope.status {
-        return Err(PaystackError::Rejected(
-            envelope
-                .message
-                .unwrap_or_else(|| "provider rejected checkout".into()),
-        ));
-    }
-    envelope
-        .data
-        .ok_or_else(|| PaystackError::Transport("provider response had no data".into()))
+    initialize_transaction(http, base, secret, &payload).await
+}
+
+/// Hosted checkout with no channel restriction: Paystack offers whichever
+/// payment channels are active on the merchant account. Used when the card
+/// channel is not active, so checkout can still complete through another
+/// channel instead of failing outright.
+pub async fn initialize_hosted(
+    http: &reqwest::Client,
+    base: &str,
+    secret: &str,
+    email: &str,
+    reference: &str,
+    amount_kobo: i64,
+    callback_url: &str,
+) -> Result<InitData, PaystackError> {
+    let payload = json!({
+        "email": email,
+        "amount": amount_kobo.to_string(),
+        "reference": reference,
+        "currency": "NGN",
+        "callback_url": callback_url,
+    });
+    initialize_transaction(http, base, secret, &payload).await
 }
 
 pub async fn charge_transfer(

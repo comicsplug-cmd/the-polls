@@ -767,7 +767,7 @@ async fn vote_form_card_and_transfer_redirects_set_device_cookie() {
     let response = post_form(&env, "/vote", &body).await;
     let (status, headers, _) = read(response).await;
     assert_eq!(status, StatusCode::SEE_OTHER);
-    assert!(header_value(&headers, "location").starts_with("https://checkout.paystack.com/poll_"));
+    assert!(header_value(&headers, "location").starts_with("https://checkout.paystack.com/poll-"));
     let cookies = headers
         .get_all(header::SET_COOKIE)
         .iter()
