@@ -1,3 +1,5 @@
+-- The Polls schema. All timestamps are Unix seconds (i64 UTC) so range
+-- predicates can use indexes directly (no datetime() wrappers).
 
 PRAGMA foreign_keys = ON;
 
