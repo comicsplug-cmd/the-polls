@@ -110,7 +110,6 @@ async fn bootstrap_admin_hash_refreshes_but_disabled_state_persists() {
         .unwrap();
     assert_eq!(outcome, admin::AdminActiveOutcome::LastActive);
 
-    // Add a second admin, then disable the bootstrap account.
     admin::create_admin(&pool, "ops", "hash-ops", admin.id, 10)
         .await
         .unwrap();
@@ -177,7 +176,6 @@ async fn checkout_and_receipt_are_candidate_blind() {
         Some("1234567890")
     );
 
-    // Abandon on provider failure.
     ballots::mark_checkout_abandoned(&pool, ballot_id)
         .await
         .unwrap();
@@ -244,7 +242,6 @@ async fn settlement_claims_once_and_counts_once() {
     assert_eq!(receipt.status, BallotStatus::Counted);
     assert_eq!(receipt.vote_code.as_deref(), Some("TP27-AAAAAAAA-BBBBBBBB"));
 
-    // Duplicate event on a fresh ballot returns DuplicateEvent and does not count.
     let ballot_two = ballots::create_checkout(
         &pool,
         &checkout(
@@ -419,7 +416,6 @@ async fn refund_claim_is_atomic_and_retries_with_new_reference() {
     assert_eq!(claim.amount_kobo, 10_000);
     assert_eq!(claim.refund_reference, "rf_first");
 
-    // A concurrent caller sees InProgress and cannot issue a second refund.
     assert!(matches!(
         refunds::claim_refund(&pool, ballot_id, RefundKind::Full, "rf_second", now)
             .await
@@ -427,7 +423,6 @@ async fn refund_claim_is_atomic_and_retries_with_new_reference() {
         RefundClaim::InProgress
     ));
 
-    // Provider reports failure; a retry gets a fresh idempotency reference.
     refunds::update_refund_status(&pool, ballot_id, "failed", RefundKind::Full, now)
         .await
         .unwrap();
@@ -520,7 +515,7 @@ async fn surplus_refund_is_available_for_counted_overpayment() {
         BallotStatus::Counted,
         "surplus refund leaves a counted ballot counted"
     );
-    // A second surplus refund is refused because the refund is already processed.
+
     assert!(matches!(
         refunds::claim_refund(&pool, ballot_id, RefundKind::Surplus, "rf_again", now + 2)
             .await
@@ -553,7 +548,7 @@ async fn retention_archives_once_and_never_wipes_totals() {
         .execute(&pool)
         .await
         .unwrap();
-    // Move the election close date past 60 days.
+
     sqlx::query("UPDATE elections SET close_at=? WHERE id=?")
         .bind(now - 61 * 86_400)
         .bind(election_id)
@@ -578,7 +573,6 @@ async fn retention_archives_once_and_never_wipes_totals() {
             .await
             .unwrap();
 
-    // Second pass five minutes later must not re-archive or overwrite totals.
     let second = run_retention(&pool, now + 300).await.unwrap();
     assert_eq!(second.archived_elections, 0);
     let total_after: i64 =
@@ -599,13 +593,11 @@ async fn retention_archives_once_and_never_wipes_totals() {
             .unwrap();
     assert_eq!(archived_at_after, archived_at);
 
-    // The archive wins over live tallies.
     let tally = tallies::load_tally(&pool, election_id, "President of Nigeria")
         .await
         .unwrap();
     assert_eq!(tally.total_counted, 1);
 
-    // After a year the payment support data is purged.
     let purged = run_retention(&pool, now + 400 * 86_400).await.unwrap();
     assert_eq!(purged.purged_payments, 1);
     let payments: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM payments WHERE ballot_id=?")
@@ -785,8 +777,6 @@ async fn sessions_require_active_admin_and_expire() {
 
 #[tokio::test]
 async fn backup_writes_a_consistent_restorable_copy() {
-    // Use a file-backed database: VACUUM INTO writes a standalone copy of the
-    // live database, which is how production runs.
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("polls.sqlite");
     let source_url = format!("sqlite://{}", source.to_str().unwrap());
@@ -799,7 +789,6 @@ async fn backup_writes_a_consistent_restorable_copy() {
     polls_store::backup_database(&pool, dest_str).await.unwrap();
     assert!(dest.exists());
 
-    // The backup opens on its own and holds the same seeded data.
     let restored = polls_store::connect(&format!("sqlite://{dest_str}"))
         .await
         .unwrap();
@@ -811,7 +800,5 @@ async fn backup_writes_a_consistent_restorable_copy() {
         .unwrap();
     assert_eq!(integrity, "ok");
 
-    // The destination must not already exist: a second backup to the same
-    // path fails instead of silently overwriting an earlier copy.
     assert!(polls_store::backup_database(&pool, dest_str).await.is_err());
 }

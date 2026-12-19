@@ -1,17 +1,9 @@
-//! Runtime configuration and launch gates.
-//!
-//! Every value is parsed once at startup from the process environment (or an
-//! injected source in tests). Secrets and URLs never live in the database or
-//! the admin console; the console may only toggle the 13 documented switches.
-
 use std::net::SocketAddr;
 
 use url::Url;
 
 use crate::domain::{Channel, NIGERIAN_STATES};
 
-/// Boolean switches the admin console may toggle at runtime. Each starts from
-/// its environment default; a row in `admin_settings` overrides it.
 pub const TOGGLE_KEYS: [&str; 13] = [
     "paid_polling_enabled",
     "demo_mode",
@@ -41,14 +33,12 @@ pub struct Config {
     pub synthetic_domain: String,
     pub device_hmac_key: Option<String>,
     pub card_fingerprint_hmac_key: Option<String>,
-    /// Separate key for the public ballot code. Falls back to the card key so
-    /// existing deployments keep resolving codes.
+
     pub vote_code_hmac_key: Option<String>,
     pub admin_password_hash: Option<String>,
     pub admin_session_hmac_key: Option<String>,
     pub admin_username: String,
-    /// How many proxies in front of the app we operate. Drives which
-    /// `X-Forwarded-For` entry is trusted for rate limiting.
+
     pub trusted_proxy_hops: usize,
     pub cookie_secure: bool,
     pub paid_polling_enabled: bool,
@@ -66,17 +56,15 @@ pub struct Config {
     pub admin_controls_verified: bool,
     pub operator_name: String,
     pub support_email: String,
-    /// Google OAuth client for admin sign-in. Values set in the admin console
-    /// override these environment defaults at request time.
+
     pub google_client_id: Option<String>,
     pub google_client_secret: Option<String>,
     pub google_allowed_emails: Vec<String>,
-    /// Token endpoint base for Google OAuth (overridable for tests).
+
     pub google_oauth_base: String,
-    /// Userinfo endpoint used to verify the signed-in Google account.
+
     pub google_userinfo_url: String,
-    /// Key material used to encrypt secrets stored from the admin console.
-    /// Falls back to the admin session key when no dedicated key is set.
+
     pub secrets_encryption_key: Option<String>,
 }
 
@@ -99,10 +87,6 @@ fn nonempty(source: &dyn Fn(&str) -> Option<String>, name: &str) -> Option<Strin
         .filter(|v| !v.is_empty())
 }
 
-/// Whether a domain can carry the synthetic Paystack receipt address.
-/// Paystack rejects addresses on reserved, non-routable TLDs such as
-/// `.invalid`, `.local` and `.example` with `"email" must be a valid email`,
-/// so those are refused before a checkout is attempted.
 pub fn valid_synthetic_domain(value: &str) -> bool {
     let value = value.trim().to_ascii_lowercase();
     if value.is_empty() || value.len() > 253 || value.contains('@') || value.contains(' ') {
@@ -136,8 +120,6 @@ pub fn valid_synthetic_domain(value: &str) -> bool {
     tld.len() >= 2 && tld.bytes().all(|b| b.is_ascii_alphabetic()) && !reserved.contains(&tld)
 }
 
-/// Default synthetic domain: the site's own public host when it is a real
-/// domain, otherwise the production domain. Never a reserved TLD.
 pub fn default_synthetic_domain(public_base_url: &str) -> String {
     if let Ok(url) = Url::parse(public_base_url)
         && let Some(host) = url.host_str()
@@ -160,8 +142,6 @@ fn email_list(value: &str) -> Vec<String> {
 }
 
 impl Config {
-    /// Build a configuration from any key/value source. Missing values take
-    /// safe defaults (payments stay locked, cookies are not marked Secure).
     pub fn from_source(source: impl Fn(&str) -> Option<String>) -> Self {
         let card_fingerprint_hmac_key = nonempty(&source, "CARD_FINGERPRINT_HMAC_KEY");
         let vote_code_hmac_key =
@@ -245,8 +225,6 @@ impl Config {
         }
     }
 
-    /// Google sign-in is offered only when a client id, a client secret and at
-    /// least one allowlisted email are configured.
     pub fn google_login_configured(&self) -> bool {
         self.google_client_id.is_some()
             && self.google_client_secret.is_some()
@@ -265,7 +243,6 @@ impl Config {
         self.google_allowed_emails.contains(&email)
     }
 
-    /// Set (or clear) the Google allowlist from an operator-supplied string.
     pub fn set_google_allowed_emails(&mut self, value: &str) {
         self.google_allowed_emails = email_list(value);
     }
@@ -313,8 +290,6 @@ impl Config {
         })
     }
 
-    /// Test-key mode. A live key can never enable demo behaviour, even if the
-    /// console toggle is on.
     pub fn demo_active(&self) -> bool {
         self.demo_mode
             && self
@@ -332,9 +307,6 @@ impl Config {
         }
     }
 
-    /// Every attestation plus the secrets and transport settings live checkout
-    /// depends on. Console toggles can never invent a secret, an HTTPS origin
-    /// or a Secure cookie.
     pub fn launch_gates_complete(&self) -> bool {
         self.terms_approved
             && self.legal_review_approved
@@ -358,8 +330,6 @@ impl Config {
                 .is_some_and(|key| key.starts_with("sk_live_"))
     }
 
-    /// Whether checkout may start. Demo mode is a deliberate test-key-only
-    /// path; live mode needs every launch gate.
     pub fn payments_ready(&self) -> bool {
         if !self.paid_polling_enabled || !self.fee_pass_through_confirmed {
             return false;
@@ -383,7 +353,6 @@ impl Config {
         if self.demo_active() { "test" } else { "live" }
     }
 
-    /// Validate values that must be well-formed for the process to start.
     pub fn validate(&self) -> Result<(), ConfigError> {
         self.bind
             .parse::<SocketAddr>()
@@ -417,8 +386,6 @@ impl Config {
         Ok(())
     }
 
-    /// Non-fatal warnings logged at startup so an operator sees a half-built
-    /// production configuration before launch day.
     pub fn warnings(&self) -> Vec<String> {
         let mut warnings = Vec::new();
         if self.paystack_key_mode() == "live" && !self.public_base_url.starts_with("https://") {
@@ -466,8 +433,6 @@ impl std::fmt::Display for ConfigError {
 
 impl std::error::Error for ConfigError {}
 
-/// Countries offered by the ballot form; the server accepts any two uppercase
-/// letters but these are the ones the UI presents.
 pub const COUNTRIES: &[(&str, &str)] = &[
     ("NG", "Nigeria"),
     ("GH", "Ghana"),
@@ -477,7 +442,6 @@ pub const COUNTRIES: &[(&str, &str)] = &[
     ("US", "United States"),
 ];
 
-/// Whether a state code is offered for a country.
 pub fn state_codes_for(country: &str) -> &'static [(&'static str, &'static str)] {
     if country == "NG" {
         NIGERIAN_STATES
@@ -640,8 +604,6 @@ mod tests {
         assert!(valid_synthetic_domain("thepolls.site"));
         assert!(valid_synthetic_domain("mail.thepolls.ng"));
 
-        // A deployment still carrying the old `.invalid` value is corrected to
-        // the public host instead of failing every checkout at Paystack.
         let cfg = Config::from_source(map(&[
             ("PUBLIC_BASE_URL", "https://thepolls.site"),
             ("PAYSTACK_SYNTHETIC_EMAIL_DOMAIN", "receipts.invalid"),
@@ -649,14 +611,12 @@ mod tests {
         assert_eq!(cfg.synthetic_domain, "thepolls.site");
         assert!(cfg.validate().is_ok());
 
-        // A real custom domain is honoured.
         let cfg = Config::from_source(map(&[
             ("PUBLIC_BASE_URL", "https://thepolls.site"),
             ("PAYSTACK_SYNTHETIC_EMAIL_DOMAIN", "mail.thepolls.site"),
         ]));
         assert_eq!(cfg.synthetic_domain, "mail.thepolls.site");
 
-        // Local development falls back to the production domain, never localhost.
         let cfg = Config::from_source(map(&[("PUBLIC_BASE_URL", "http://127.0.0.1:8080")]));
         assert_eq!(cfg.synthetic_domain, "thepolls.site");
     }

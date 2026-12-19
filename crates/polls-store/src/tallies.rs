@@ -1,6 +1,3 @@
-//! Tally queries. Live tallies read counted ballots; once an election has a
-//! frozen archive, the archive wins.
-
 use std::collections::HashMap;
 
 use polls_core::domain::{Tally, TallyRow};
@@ -76,8 +73,6 @@ pub async fn load_tally(
     })
 }
 
-/// Every election's tally keyed by slug in one pass (4 queries total rather
-/// than 3 per election). Order matches `list_elections`.
 pub async fn list_tallies(pool: &SqlitePool) -> Result<Vec<(String, Tally)>, StoreError> {
     let elections: Vec<(i64, String, String)> =
         sqlx::query_as("SELECT id, slug, title FROM elections ORDER BY election_date, title")

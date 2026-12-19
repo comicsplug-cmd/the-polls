@@ -1,5 +1,3 @@
-//! The Polls web application: Axum server, server-rendered Maud components,
-//! assets and route handlers. No `unsafe` code.
 #![forbid(unsafe_code)]
 
 pub mod components;
@@ -17,7 +15,6 @@ use crate::state::WebState;
 
 pub fn build_router(state: WebState) -> Router {
     Router::new()
-        // Public pages
         .route("/", get(routes::public::home))
         .route("/federal", get(routes::public::federal))
         .route("/state", get(routes::public::state_page))
@@ -33,16 +30,13 @@ pub fn build_router(state: WebState) -> Router {
         .route("/terms", get(routes::public::terms))
         .route("/archive", get(routes::public::archive))
         .route("/vote", post(routes::vote::submit))
-        // Fragments refreshed by app.js
         .route("/partials/grid/{scope}", get(routes::partials::grid))
         .route(
             "/partials/tally/{slug}",
             get(routes::partials::tally_fragment),
         )
-        // Payments
         .route("/api/paystack/webhook", post(routes::payments::webhook))
         .route("/api/paystack/callback", get(routes::payments::callback))
-        // JSON API
         .route("/api/health", get(routes::api::health))
         .route("/api/health/ready", get(routes::api::ready))
         .route("/api/metrics", get(routes::api::metrics))
@@ -54,7 +48,6 @@ pub fn build_router(state: WebState) -> Router {
         .route("/api/tallies", get(routes::api::list_tallies))
         .route("/api/vote/init", post(routes::api::vote_init_json))
         .route("/api/receipt/{id}", get(routes::api::get_receipt))
-        // Admin console
         .route("/admin", get(routes::admin::dashboard))
         .route("/admin/login", post(routes::admin::login))
         .route("/admin/logout", post(routes::admin::logout))
@@ -106,7 +99,6 @@ pub fn build_router(state: WebState) -> Router {
             "/admin/accounts/{id}/active",
             post(routes::admin::set_account_active),
         )
-        // Assets and metadata
         .route("/assets/app.css", get(routes::assets::app_css))
         .route("/assets/app.js", get(routes::assets::app_js))
         .route("/favicon.svg", get(routes::assets::favicon))

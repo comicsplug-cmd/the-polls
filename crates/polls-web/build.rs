@@ -1,9 +1,5 @@
-//! Concatenate shared tokens/base CSS and every component's `styles.css`
-//! into one stylesheet embedded in the binary. Order: shared first, then
-//! component folders alphabetically.
-
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 fn main() {
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("manifest dir"));
@@ -43,16 +39,8 @@ fn main() {
         let display = path.display();
         println!("cargo:rerun-if-changed={display}");
         let content = fs::read_to_string(path).unwrap_or_else(|e| panic!("read {display}: {e}"));
-        bundle.push_str(&format!("\n/* ===== {} ===== */\n", relative(&src, path)));
         bundle.push_str(&content);
         bundle.push('\n');
     }
     fs::write(out.join("app.css"), bundle).expect("write app.css");
-}
-
-fn relative(base: &Path, path: &Path) -> String {
-    path.strip_prefix(base)
-        .unwrap_or(path)
-        .display()
-        .to_string()
 }

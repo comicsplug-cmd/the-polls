@@ -1,16 +1,3 @@
-# Production stack for The Polls on AWS EC2.
-#
-#   cp .env.example .env    # fill in secrets and POLL_DOMAIN
-#   docker compose -f docker-compose.prod.yml up -d --build
-#
-# Caddy terminates HTTPS on 80/443 and proxies every request to the single
-# `app` container. The SQLite database lives on the host's persistent EBS
-# volume mounted at /data (the CloudFormation stack formats and mounts it).
-# Do not use a named Docker volume here: it would put the database on the
-# instance's ephemeral root disk instead of the EBS volume.
-#
-# Build on the instance with `--build`, or set APP_IMAGE to pull a prebuilt
-# image from a registry you control.
 
 name: the-polls
 

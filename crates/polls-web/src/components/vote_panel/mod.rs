@@ -50,14 +50,14 @@ pub fn render(data: &VotePanelData<'_>) -> Html {
                 div class="locked-checkout" {
                     p class="eyebrow" { "PAYMENT" }
                     strong { "Secure payment is locked until voting opens." }
-                    span { "When open, payment is by bank transfer only. The exact amount to transfer is shown on your receipt." }
+                    span { "When open, payment continues on Paystack’s secure checkout page. The final total is shown there before you pay." }
                 }
             }
         };
     }
 
     html! {
-        form class="vote-form" action="/vote" method="post" data-busy-label="Opening secure payment…" {
+        form class="vote-form" action="/vote" method="post" data-busy-label="Opening Paystack…" {
             input type="hidden" name="election" value=(election.slug);
             input type="hidden" name="terms_version" value=(data.terms_version);
             @if let Some(error) = data.error {
@@ -65,7 +65,7 @@ pub fn render(data: &VotePanelData<'_>) -> Html {
             }
             p class="form-lede" {
                 "Select one candidate from the official source list. A ballot costs " strong { "₦100" }
-                " plus an estimated " strong { (logic::transfer_fee_note()) } " fee. You will see the exact amount to transfer on your receipt."
+                ". Paystack’s secure checkout page shows the final total, including any Paystack fee, before you pay."
             }
             @if data.candidates.is_empty() {
                 p class="empty-candidate-list" { "Candidate names will appear here after the roster has been published and checked." }
@@ -103,7 +103,7 @@ pub fn render(data: &VotePanelData<'_>) -> Html {
             }
             div class="vote-extras" {
                 h3 { "Payment and location" }
-                p class="form-help" { "Payment is by one-time bank transfer. Location is optional; candidate choice is never sent to Paystack." }
+                p class="form-help" { "Payment opens on Paystack’s secure checkout page. Location is optional; candidate choice is never sent to Paystack." }
                 label class="field-label" for="country" { "Country " span { "Optional" } }
                 select class="input" id="country" name="country_code" {
                     (option("", "Not specified"))
@@ -118,22 +118,22 @@ pub fn render(data: &VotePanelData<'_>) -> Html {
                         (option(code, name))
                     }
                 }
-                div class="transfer-notice" {
-                    strong { "Pay with Transfer only" }
-                    span { (logic::transfer_total_note()) " The exact amount, bank, and one-time account appear on your receipt." }
+                div class="payment-notice" {
+                    strong { "Secure Paystack checkout" }
+                    span { "You will be redirected to Paystack to pay by card, bank transfer, USSD or another method enabled on the account. Paystack calculates and displays its fee on its page." }
                 }
             }
             div class="checkout-step" {
                 h3 { "Review and continue" }
                 p class="price-note" {
-                    strong { "₦100 base ballot price." } " Paystack’s fee makes the transfer total " (logic::transfer_total_amount()) ". The exact amount is repeated on your receipt."
+                    strong { "₦100 base ballot price." } " You will see the final total on Paystack’s secure checkout page before confirming payment."
                 }
                 label class="terms-check" {
                     input type="checkbox" name="accepted_terms" value="1" required;
                     span { "I agree to the " a href="/terms" target="_blank" rel="noopener noreferrer" { "terms" } " and understand this is a mock poll, not an official election." }
                 }
             }
-            button type="submit" class="button button-dark button-full ballot-submit" { "Continue to payment" }
+            button type="submit" class="button button-dark button-full ballot-submit" { "Continue to Paystack" }
             p class="submit-hint" { (logic::submit_hint(data.state)) }
             @if data.demo {
                 p class="demo-inline" { "Test mode · Paystack test keys · no real money is charged." }

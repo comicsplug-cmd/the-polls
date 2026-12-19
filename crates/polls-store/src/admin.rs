@@ -1,5 +1,3 @@
-//! Admin accounts, sessions, settings, audit trail and election operations.
-
 use polls_core::domain::RosterStatus;
 use serde_json::json;
 use sqlx::{FromRow, SqlitePool};
@@ -153,8 +151,6 @@ pub async fn find_admin_password_hash(
     )
 }
 
-/// Replace an admin's password hash and sign out every other live session for
-/// that account, keeping the caller's current session (`keep_token_hash`).
 pub async fn change_admin_password(
     pool: &SqlitePool,
     admin_id: i64,
@@ -506,8 +502,6 @@ pub struct SecretRow {
     pub updated_at: i64,
 }
 
-/// Every stored secret row. Callers decrypt only the keys they need and must
-/// never log or render the ciphertext.
 pub async fn load_secrets(pool: &SqlitePool) -> Result<Vec<SecretRow>, StoreError> {
     let rows = sqlx::query_as::<_, SecretRow>(
         "SELECT key, ciphertext, hint, updated_at FROM admin_secrets ORDER BY key",
@@ -527,8 +521,6 @@ pub async fn get_secret(pool: &SqlitePool, key: &str) -> Result<Option<SecretRow
     Ok(row)
 }
 
-/// Store or replace an encrypted secret. The audit entry records only the
-/// non-sensitive hint (for example the key mode), never the value.
 pub async fn save_secret(
     pool: &SqlitePool,
     key: &str,
@@ -581,9 +573,6 @@ pub async fn delete_secret(
     Ok(deleted.rows_affected() > 0)
 }
 
-/// Read a non-boolean console configuration value (for example the Google
-/// allowlist). Boolean switches live in the same table and are read by
-/// `load_settings`.
 pub async fn get_setting(pool: &SqlitePool, key: &str) -> Result<Option<String>, StoreError> {
     Ok(
         sqlx::query_scalar("SELECT value FROM admin_settings WHERE key=?")
@@ -631,8 +620,6 @@ pub async fn create_oauth_state(
     Ok(())
 }
 
-/// Consume a one-time OAuth state. Returns false if it is unknown, already
-/// used, or expired.
 pub async fn consume_oauth_state(
     pool: &SqlitePool,
     state_hash: &str,
@@ -654,9 +641,6 @@ pub async fn purge_expired_oauth_states(pool: &SqlitePool, now: i64) -> Result<(
     Ok(())
 }
 
-/// Create an admin account on first Google sign-in. The stored password hash
-/// is random and unknown, so the account can only be entered through Google
-/// until an operator sets a password.
 pub async fn create_admin_from_google(
     pool: &SqlitePool,
     email: &str,
@@ -684,9 +668,6 @@ pub async fn create_admin_from_google(
     Ok(id)
 }
 
-/// Mark every pending roster in one race family (or all races) as verified.
-/// Used after importing a published INEC list so the operator does not have
-/// to sign off hundreds of races one by one.
 pub async fn set_roster_bulk(
     pool: &SqlitePool,
     status: RosterStatus,

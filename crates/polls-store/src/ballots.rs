@@ -1,5 +1,3 @@
-//! Ballots, payments, checkout creation, receipts and settlement transitions.
-
 use polls_core::domain::{BallotStatus, Channel};
 use sqlx::{FromRow, SqlitePool};
 
@@ -22,7 +20,6 @@ pub struct NewCheckout<'a> {
     pub created_at: i64,
 }
 
-/// Insert a pending ballot and its payment row atomically.
 pub async fn create_checkout(
     pool: &SqlitePool,
     input: &NewCheckout<'_>,
@@ -234,8 +231,6 @@ pub async fn get_settlement_record(
     ))
 }
 
-/// Take exclusive ownership of verification. A stale claim (crashed worker)
-/// becomes reclaimable after `reclaim_before` (now - 120s).
 pub async fn claim_for_verify(
     pool: &SqlitePool,
     ballot_id: i64,
@@ -256,8 +251,6 @@ pub async fn claim_for_verify(
     Ok(result.rows_affected() == 1)
 }
 
-/// Release a claim after a transient provider failure, restoring `restore` so
-/// reconciliation can retry without leaving the ballot stuck in `verifying`.
 pub async fn release_verify_claim(
     pool: &SqlitePool,
     ballot_id: i64,
@@ -299,13 +292,13 @@ pub struct SettlementInput {
     pub actual_amount_kobo: i64,
     pub fee_kobo: Option<i64>,
     pub authorization_hash: Option<String>,
-    /// Precomputed code used only when the ballot counts.
+
     pub vote_code: Option<String>,
-    /// Whether timing, currency, channel and amount checks all passed.
+
     pub base_ok: bool,
-    /// `(election_id, card_fingerprint)` to lock when `base_ok`.
+
     pub card_lock: Option<(i64, String)>,
-    /// Webhook event `(key, type)` to deduplicate in the same transaction.
+
     pub event: Option<(String, String)>,
 }
 
@@ -317,9 +310,6 @@ pub enum ApplySettlement {
     ClaimLost,
 }
 
-/// Apply the settlement outcome atomically: dedupe the webhook event, take the
-/// card lock only for a payment that can count, update the payment, and move
-/// the ballot from `verifying` to `counted` or `refund_pending`.
 pub async fn apply_settlement(
     pool: &SqlitePool,
     input: &SettlementInput,
@@ -403,8 +393,6 @@ pub async fn apply_settlement(
     })
 }
 
-/// Mark a ballot abandoned when Paystack reports a failed/abandoned/reversed
-/// transaction, or when a transfer is rejected by webhook.
 pub async fn abandon_by_reference(pool: &SqlitePool, reference: &str) -> Result<u64, StoreError> {
     let result = sqlx::query(
         "UPDATE ballots SET status='abandoned', verify_claim_id=NULL, verify_claim_at=NULL \
@@ -424,8 +412,6 @@ pub struct PendingPaymentRow {
     pub transfer_expires_at: Option<i64>,
 }
 
-/// Pending/verifying payments old enough to re-check, including expired ones
-/// so the worker can abandon them.
 pub async fn pending_for_reconciliation(
     pool: &SqlitePool,
     older_than: i64,
@@ -455,8 +441,6 @@ pub async fn pending_for_reconciliation(
         .collect())
 }
 
-/// Abandon pending or stale-verifying ballots whose checkout expired: card
-/// checkouts expire after one hour; transfers expire at their account expiry.
 pub async fn expire_stale_ballots(
     pool: &SqlitePool,
     now: i64,
@@ -478,7 +462,6 @@ pub async fn expire_stale_ballots(
     Ok(result.rows_affected())
 }
 
-/// `(stuck_payments, refunds_needing_attention)` for health checks.
 pub async fn health_counts(pool: &SqlitePool, now: i64) -> Result<(i64, i64), StoreError> {
     let stuck: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM ballots WHERE status IN ('pending','verifying') AND created_at <= ?",
@@ -493,8 +476,6 @@ pub async fn health_counts(pool: &SqlitePool, now: i64) -> Result<(i64, i64), St
     Ok((stuck, attention))
 }
 
-/// Record a webhook event key. Returns true when this is the first time the
-/// event was seen (caller should process it), false for a duplicate.
 pub async fn record_webhook_event(
     pool: &SqlitePool,
     event_key: &str,
@@ -512,7 +493,6 @@ pub async fn record_webhook_event(
     Ok(inserted.rows_affected() == 1)
 }
 
-/// Deduplicate and apply a `bank.transfer.rejected` webhook atomically.
 pub async fn handle_transfer_rejected(
     pool: &SqlitePool,
     event_key: &str,
@@ -542,7 +522,6 @@ pub async fn handle_transfer_rejected(
     Ok(())
 }
 
-/// Resolve a receipt id to its ballot id and current status.
 pub async fn get_ballot_by_receipt(
     pool: &SqlitePool,
     receipt_id: &str,

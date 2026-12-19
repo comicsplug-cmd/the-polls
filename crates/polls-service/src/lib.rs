@@ -1,6 +1,3 @@
-//! Application services for The Polls: vote initialisation, Paystack
-//! settlement and refunds, webhook dispatch, background reconciliation,
-//! retention and admin operations. No `unsafe` code.
 #![forbid(unsafe_code)]
 
 pub mod admin;

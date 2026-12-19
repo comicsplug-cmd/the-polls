@@ -1,18 +1,7 @@
-//! In-process sliding-window rate limiter.
-//!
-//! Design constraints learned from the previous implementation:
-//! - Each namespace has its own key cap and window, so attacker-controlled
-//!   keys (for example Paystack callback references) can never fill the table
-//!   used by admin login or vote initialisation.
-//! - Cleanup uses each namespace's own window, never the caller's window.
-//! - Hitting a namespace cap fails closed for *new keys in that namespace only*;
-//!   existing keys and other namespaces keep working.
-
 use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-/// Limits for one namespace.
 #[derive(Debug, Clone, Copy)]
 pub struct Policy {
     pub max_hits: usize,
@@ -80,7 +69,6 @@ impl Namespace {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RateLimited {
-    /// How long until the caller may retry.
     pub retry_after: Duration,
 }
 
@@ -106,8 +94,6 @@ impl RateLimiter {
         }
     }
 
-    /// Check and record one hit at `now`. Returns Err with the retry delay when
-    /// the key is over its limit or the namespace key table is full.
     pub fn check_at(
         &self,
         namespace: Namespace,
@@ -135,8 +121,6 @@ impl RateLimiter {
             return Ok(());
         }
 
-        // New key: prune expired buckets from this namespace before deciding
-        // whether the table is full. Uses this namespace's own window.
         if state.buckets.len() >= policy.max_keys {
             state.buckets.retain(|_, hits| {
                 prune(hits, now, policy.window);
@@ -230,7 +214,7 @@ mod tests {
     fn namespaces_are_isolated() {
         let limiter = RateLimiter::new();
         let start = Instant::now();
-        // Exhaust one callback reference bucket.
+
         for _ in 0..10 {
             assert!(
                 limiter
@@ -243,7 +227,7 @@ mod tests {
                 .check_at(Namespace::CallbackReference, "ref-1", start)
                 .is_err()
         );
-        // Other callback references, admin login and vote init still work.
+
         assert!(
             limiter
                 .check_at(Namespace::CallbackReference, "ref-2", start)
@@ -265,7 +249,7 @@ mod tests {
     fn cleanup_uses_the_namespace_own_window() {
         let limiter = RateLimiter::new();
         let start = Instant::now();
-        // Fill an admin-login bucket at t=0 (10 minute window).
+
         for _ in 0..5 {
             assert!(
                 limiter
@@ -273,8 +257,7 @@ mod tests {
                     .is_ok()
             );
         }
-        // A callback call at t=61s has a 60s window; it must not prune the
-        // admin-login bucket, which is still inside its 10 minute window.
+
         let _ = limiter.check_at(
             Namespace::CallbackReference,
             "ref",

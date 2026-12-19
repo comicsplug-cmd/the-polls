@@ -1,7 +1,6 @@
-/* Page-level layouts shared by routes: home sections, election detail,
-   documents, archive and find. */
 
-/* Home sections */
+
+
 .manifesto-wrap { background: var(--board); background-image: radial-gradient(circle, rgba(240, 184, 75, .16) 1px, transparent 1.6px); background-size: 11px 11px; border-block: 4px solid var(--ink); color: #f4f6ec; }
 .manifesto { min-height: 340px; padding-top: var(--space-8); padding-bottom: var(--space-8); }
 .manifesto .eyebrow { margin-bottom: 12px; color: var(--gold-bright); }
@@ -26,7 +25,7 @@
 .race-group-card h3 { color: var(--ink); font: 900 22px/1.15 var(--sans); letter-spacing: -.01em; text-transform: uppercase; }
 .race-group-card p { margin: 0; max-width: 62ch; color: #31473a; font-size: 14px; line-height: 1.65; }
 
-/* Election masthead */
+
 .election-mast { padding-top: var(--space-6); padding-bottom: var(--space-6); border-bottom: 4px solid var(--ink); }
 .election-title-row { display: flex; justify-content: space-between; align-items: end; gap: var(--space-5); }
 .election-mast .eyebrow { margin-bottom: 7px; }
@@ -40,7 +39,7 @@
 .election-meta small { margin-top: 5px; color: var(--muted); font-size: 12px; }
 .election-meta a { text-decoration: underline; text-underline-offset: 2px; }
 
-/* Election layout */
+
 .election-layout { padding-top: var(--space-6); padding-bottom: var(--space-8); display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(340px, .92fr); gap: var(--space-6); align-items: start; }
 .ballot-stage, .standings-column { min-width: 0; }
 .standings-column { position: sticky; top: 20px; display: grid; gap: var(--space-4); }
@@ -62,7 +61,7 @@
 .candidate-record { padding-top: var(--space-6); padding-bottom: var(--space-8); }
 .candidate-record .section-heading h2 { font-size: 28px; }
 
-/* Documents */
+
 .document-page { width: min(820px, calc(100% - 64px)); margin-inline: auto; padding-top: var(--space-8); padding-bottom: var(--space-8); }
 .document-page h1 { margin-bottom: 18px; color: var(--ink); font: 900 clamp(38px, 5vw, 56px)/.98 var(--sans); letter-spacing: -.015em; text-transform: uppercase; }
 .document-lead { max-width: 62ch; margin: 0; color: #31473a; font: 500 17px/1.7 var(--serif); }
@@ -74,7 +73,7 @@
 .document-endnote { max-width: 66ch; margin-top: 36px; padding: 14px; border-left: 3px solid var(--gold-rule); background: #ebe6da; color: #5b5443; font-size: 13px; }
 .document-page .receipt-actions { margin-top: var(--space-5); }
 
-/* Archive */
+
 .archive-page { width: min(930px, calc(100% - 64px)); margin-inline: auto; padding-top: var(--space-8); padding-bottom: var(--space-8); }
 .archive-page h1 { margin-bottom: 18px; color: var(--ink); font: 900 clamp(38px, 5vw, 56px)/.98 var(--sans); letter-spacing: -.015em; text-transform: uppercase; }
 .archive-entry { margin-top: var(--space-6); padding: var(--space-5); border: 2px solid var(--ink); border-top: 8px solid var(--green-deep); background: var(--paper); }
@@ -85,7 +84,7 @@
 .archive-empty { padding: 20px; border-block: 1px solid var(--line); display: grid; gap: 10px; }
 .archive-empty h2 { font: 900 22px/1.1 var(--sans); text-transform: uppercase; }
 
-/* Find receipt */
+
 .find-form { max-width: 540px; margin: 0 0 20px; }
 .find-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .find-row .input { font-family: var(--mono); }
@@ -139,7 +138,7 @@
   .ballot-steps li { flex-direction: column; gap: 3px; text-align: center; }
 }
 
-/* Race directory: Senate, House of Representatives, State House of Assembly */
+
 .race-directory { display: grid; gap: 14px; margin-top: var(--space-4); }
 .race-directory-filter { display: grid; gap: 6px; max-width: 560px; }
 .race-directory-filter .field-label { margin: 0; }

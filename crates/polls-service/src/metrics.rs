@@ -1,5 +1,3 @@
-//! In-process counters for the payment path. Aggregate only; no identifiers.
-
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::{Value, json};

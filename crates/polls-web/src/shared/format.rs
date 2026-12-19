@@ -1,5 +1,3 @@
-//! Presentation formatting shared by pages and components.
-
 use polls_core::domain::{PublicStatus, RosterStatus, Tally};
 use polls_core::money::format_naira;
 use polls_core::tally::{share_percent, sort_tally};
@@ -67,8 +65,6 @@ pub fn receipt_status_text(status: PublicStatus) -> &'static str {
     }
 }
 
-/// Share text for a tally. The last line is the disclaimer, so a shared result
-/// always travels with its context.
 pub fn share_text(tally: &Tally, url: &str) -> String {
     let sorted = sort_tally(&tally.results);
     let mut lines = vec![format!("{} — The Polls", tally.election), String::new()];

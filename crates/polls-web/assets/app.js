@@ -1,5 +1,4 @@
-/* Progressive enhancement for The Polls. All pages work without this file;
-   it adds the live clock, tally refresh, receipt polling, share and confirm. */
+
 (function () {
   "use strict";
 
@@ -239,12 +238,12 @@
       if (note) note.textContent = "This browser cannot render an image. Try a newer browser.";
       return;
     }
-    // Paper and tiled NOT INEC watermark across the whole card.
+    
     ctx.fillStyle = "#f5f1e4";
     ctx.fillRect(0, 0, width, height);
     drawNotInecWatermark(ctx, width, height, "#07301f", 0.09);
 
-    // Masthead.
+    
     ctx.fillStyle = "#07301f";
     ctx.fillRect(0, 0, width, headerHeight);
     ctx.fillStyle = "#f0b84b";
@@ -265,7 +264,7 @@
     ctx.font = "700 16px " + mono;
     ctx.fillText("UNOFFICIAL RESULT", width - 64, 130);
 
-    // Title and stamp.
+    
     var y = headerHeight + 70;
     ctx.textAlign = "left";
     ctx.fillStyle = "#12231b";
@@ -281,7 +280,7 @@
     ctx.fillText("MOCK POLL · NOT AN INEC RESULT · NOT A SCIENTIFIC POLL", 64, y);
     y += 56;
 
-    // Total counted.
+    
     ctx.fillStyle = "#12231b";
     ctx.font = "900 72px " + sans;
     ctx.fillText(total.toLocaleString("en-NG"), 64, y + 60);
@@ -291,7 +290,7 @@
     ctx.fillText("COUNTED BALLOTS", 64 + numberWidth + 20, y + 46);
     y += 128;
 
-    // Rows.
+    
     if (!rows.length) {
       ctx.fillStyle = "#43564a";
       ctx.font = "600 26px " + sans;
@@ -300,7 +299,7 @@
     } else {
       var maxTotal = rows.reduce(function (max, row) { return Math.max(max, row.total); }, 1);
       rows.forEach(function (row) {
-        // Party tag.
+        
         ctx.fillStyle = "#07301f";
         ctx.fillRect(64, y - 24, 78, 32);
         ctx.fillStyle = "#ffffff";
@@ -308,11 +307,11 @@
         ctx.textAlign = "center";
         ctx.fillText(row.party.slice(0, 8), 64 + 39, y - 2);
         ctx.textAlign = "left";
-        // Candidate name.
+        
         ctx.fillStyle = "#12231b";
         ctx.font = "700 25px " + sans;
         ctx.fillText(row.name, 162, y, width - 162 - 230);
-        // Count and share.
+        
         ctx.textAlign = "right";
         ctx.fillStyle = "#12231b";
         ctx.font = "700 25px " + mono;
@@ -320,7 +319,7 @@
         ctx.fillStyle = "#43564a";
         ctx.font = "700 19px " + mono;
         ctx.fillText(row.share.toFixed(1) + "%", width - 64, y + 26);
-        // Bar.
+        
         var barY = y + 40;
         ctx.fillStyle = "#dde3d2";
         ctx.fillRect(162, barY, width - 162 - 64, 10);
@@ -331,7 +330,7 @@
       });
     }
 
-    // Footer disclaimer.
+    
     var footerTop = height - footerHeight;
     ctx.fillStyle = "#07301f";
     ctx.fillRect(0, footerTop, width, footerHeight);
@@ -353,14 +352,14 @@
     ctx.font = "600 17px " + mono;
     var stamp = updated ? "Count updated " + new Date(updated * 1000).toLocaleString("en-NG", { timeZone: "Africa/Lagos" }) + " WAT" : "No ballots counted yet";
     ctx.fillText(stamp, 64, footerTop + 232);
-    if (url) ctx.fillText(url.replace(/^https?:\/\//, ""), 64, footerTop + 260);
+    if (url) ctx.fillText(url.replace(/^https?:\/\
     ctx.textAlign = "right";
     ctx.fillStyle = "#f0b84b";
     ctx.font = "900 24px " + mono;
     ctx.fillText("NOT INEC", width - 64, footerTop + 260);
     ctx.textAlign = "left";
 
-    // Extra tiled watermark over the content, kept faint.
+    
     drawNotInecWatermark(ctx, width, height, "#07301f", 0.045);
 
     var slug = url ? url.replace(/\/+$/, "").split("/").pop() : "result";

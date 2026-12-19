@@ -1,14 +1,3 @@
-# Local development stack for The Polls — one Rust binary and a SQLite volume.
-#
-#   cp .env.example .env     # fill in Paystack/HMAC/admin values (or use test mode)
-#   docker compose up -d --build
-#   open http://127.0.0.1:8080
-#
-# For HTTPS locally, set POLL_DOMAIN and PUBLIC_BASE_URL in .env, then run:
-#
-#   docker compose --profile tls up -d --build
-#
-# Production on AWS EC2 uses docker-compose.prod.yml instead.
 
 name: the-polls
 

@@ -51,20 +51,12 @@ pub async fn submit(
             Some("1" | "true" | "on" | "yes")
         ),
         terms_version: form.terms_version,
-        // Card/hosted checkout is retired. Force every form submission onto
-        // Pay with Transfer, even if a client posts a stale `channel` field.
-        channel: Channel::Transfer,
+        channel: Channel::Card,
     };
     let outcome = init_vote(&state.app, &request, Some(&token)).await;
     match outcome {
-        Ok(VoteInitOutcome::CardRedirect { url, .. }) => with_device_cookie(
+        Ok(VoteInitOutcome { url, .. }) => with_device_cookie(
             redirect(&url),
-            &token,
-            new_token,
-            state.app.config.cookie_secure,
-        ),
-        Ok(VoteInitOutcome::Transfer { receipt_id, .. }) => with_device_cookie(
-            redirect(&format!("/receipt/{receipt_id}")),
             &token,
             new_token,
             state.app.config.cookie_secure,

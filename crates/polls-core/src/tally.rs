@@ -1,16 +1,11 @@
-//! Tally ordering, tie detection and share arithmetic.
-
 use crate::domain::TallyRow;
 
-/// Descending by count, then alphabetical by party code so equal counts render
-/// in a stable order instead of flickering between refreshes.
 pub fn sort_tally(rows: &[TallyRow]) -> Vec<TallyRow> {
     let mut sorted = rows.to_vec();
     sorted.sort_by(|a, b| b.total.cmp(&a.total).then_with(|| a.party.cmp(&b.party)));
     sorted
 }
 
-/// Every row sharing the top count, or none when the top count is zero.
 pub fn leaders_of(sorted: &[TallyRow]) -> Vec<TallyRow> {
     let top = sorted.first().map(|r| r.total).unwrap_or(0);
     if top <= 0 {
@@ -19,7 +14,6 @@ pub fn leaders_of(sorted: &[TallyRow]) -> Vec<TallyRow> {
     sorted.iter().filter(|r| r.total == top).cloned().collect()
 }
 
-/// Rounded whole-percent share of the counted total; 0 when nothing is counted.
 pub fn share_percent(total: i64, counted: i64) -> i64 {
     if counted <= 0 {
         return 0;

@@ -25,7 +25,7 @@
 .share-result .button { width: 100%; }
 .share-note { margin: 7px 0 0; color: var(--muted); font: 12px var(--mono); line-height: 1.5; }
 
-/* Compact card variant */
+
 .tally-compact { border-bottom: 0; padding-bottom: var(--space-4); }
 .tally-compact .tally-heading { display: flex; margin-bottom: var(--space-3); }
 .tally-compact .tally-heading h2 { font-size: 20px; }
@@ -34,7 +34,7 @@
 .tally-compact .tally-bar { width: calc(100% - 62px); margin-left: 62px; }
 .tally-compact .tally-caption { margin-top: 10px; }
 
-/* Dark count board (election page standings) */
+
 .tally-board { padding: 22px; border: 3px solid var(--ink); border-top: 8px solid var(--gold-rule); background: var(--board); color: #eef3e8; box-shadow: var(--shadow); container-type: inline-size; }
 .tally-board .tally { border-bottom: 0; padding-bottom: 0; }
 .tally-board .tally-heading { border-top: 0; }
@@ -73,7 +73,7 @@
   .tally-board .tally-bar { width: calc(100% - 51px); margin-left: 51px; }
 }
 
-/* NOT INEC watermark and result export */
+
 .tally { position: relative; overflow: hidden; }
 .tally > *:not(.not-inec-watermark) { position: relative; z-index: 1; }
 .not-inec-watermark {

@@ -8,7 +8,6 @@ Paid mock-poll app, implemented as a **single safe Rust binary** (Axum + SQLite
 ```
 the-polls/
 ├── AGENTS.md            # this file — repo-wide rules
-├── TASK_LIST.md         # rewrite task list and milestone status
 ├── Dockerfile           # multi-stage single-binary image
 ├── docker-compose.yml   # local stack (+ optional Caddy tls profile)
 ├── docker-compose.prod.yml # EC2 production stack (app + Caddy, /data bind)
@@ -20,11 +19,11 @@ the-polls/
 │   └── polls-web/       # Axum binary, Maud components, assets, routes
 ├── deploy/
 │   ├── Caddyfile        # HTTPS reverse proxy to app:8080
-│   ├── aws/             # CloudFormation (EC2 + EBS + EIP + S3) and notes
+│   ├── aws/             # CloudFormation (EC2 + EBS + EIP + S3)
 │   ├── the-polls.service
 │   └── the-polls-backup*.service|timer
 ├── scripts/backup.sh    # VACUUM INTO backup + optional S3 upload + retention
-└── docs/                # AWS deploy, operations, launch checklist, security
+└── docs/                # AWS deploy, operations, launch checklist
 ```
 
 ## Rules

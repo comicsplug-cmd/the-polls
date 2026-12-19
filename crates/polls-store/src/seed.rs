@@ -1,11 +1,3 @@
-//! Seed elections and the bootstrap admin.
-//!
-//! Seeding is deliberately conservative:
-//! - election metadata is upserted, but `roster_status` and `force_closed_at`
-//!   are never overwritten, so an operator's QA sign-off survives a restart;
-//! - the bootstrap admin's password hash is refreshed from the environment,
-//!   but `active` is left alone so disabling the account persists.
-
 use polls_core::domain::RosterStatus;
 use polls_core::time::{now_unix, parse_rfc3339};
 use serde::Deserialize;
@@ -46,8 +38,7 @@ pub async fn seed_elections(pool: &SqlitePool) -> Result<(), StoreError> {
     let seed: Seed =
         serde_json::from_str(SEED_JSON).map_err(|e| StoreError::Seed(e.to_string()))?;
     let now = now_unix();
-    // One transaction for the whole roster keeps startup fast now that the
-    // seed covers every federal and state constituency.
+
     let mut tx = pool.begin().await?;
     for election in seed.elections {
         let open_at = parse_rfc3339(&election.open_at)
@@ -100,8 +91,6 @@ pub async fn seed_elections(pool: &SqlitePool) -> Result<(), StoreError> {
     Ok(())
 }
 
-/// Insert the bootstrap admin if missing, or refresh its hash if the
-/// environment changed. Never flips a disabled account back to active.
 pub async fn seed_admin(
     pool: &SqlitePool,
     username: &str,

@@ -29,7 +29,6 @@ struct MockState {
     refund_posts: Vec<Value>,
     refund_status: std::collections::HashMap<String, String>,
     initialize_payloads: Vec<Value>,
-    charge_payloads: Vec<Value>,
     next_id: i64,
 }
 
@@ -42,27 +41,6 @@ async fn initialize(State(state): State<Shared>, Json(payload): Json<Value>) -> 
     Json(json!({
         "status": true,
         "data": { "authorization_url": format!("https://checkout.paystack.com/{reference}"), "reference": reference }
-    }))
-}
-
-async fn charge(State(state): State<Shared>, Json(payload): Json<Value>) -> Json<Value> {
-    let mut guard = state.lock().unwrap();
-    guard.charge_payloads.push(payload.clone());
-    let reference = payload["reference"].as_str().unwrap_or("").to_owned();
-    let expires = now_unix() + 3600;
-    let expires_at = chrono::DateTime::<chrono::Utc>::from_timestamp(expires, 0)
-        .unwrap()
-        .to_rfc3339();
-    Json(json!({
-        "status": true,
-        "data": {
-            "reference": reference,
-            "bank": { "name": "Test Bank" },
-            "account_name": "THE POLLS",
-            "account_number": "0123456789",
-            "account_expires_at": expires_at,
-            "display_text": "Transfer the exact amount before it expires."
-        }
     }))
 }
 
@@ -126,7 +104,6 @@ async fn start_mock() -> (String, Shared) {
     let state: Shared = Arc::new(Mutex::new(MockState::default()));
     let app = Router::new()
         .route("/transaction/initialize", post(initialize))
-        .route("/charge", post(charge))
         .route("/transaction/verify/{reference}", get(verify))
         .route("/refund", post(refund_post).get(refund_get))
         .with_state(state.clone());
@@ -177,7 +154,7 @@ async fn setup() -> (App, Shared, SqlitePool) {
     seed::seed_admin(&db, "admin", cfg.admin_password_hash.as_deref().unwrap())
         .await
         .unwrap();
-    // Open the presidential poll around "now" and mark its roster ready.
+
     let now = now_unix();
     sqlx::query("UPDATE elections SET roster_status='ready', open_at=?, close_at=? WHERE slug='president-2027'")
         .bind(now - 3600)
@@ -211,15 +188,18 @@ async fn card_vote_creates_checkout_and_redirects_without_sending_candidate() {
     )
     .await
     .unwrap();
-    let VoteInitOutcome::CardRedirect { receipt_id, url } = outcome else {
-        panic!("expected card redirect")
-    };
+    let VoteInitOutcome { receipt_id, url } = outcome;
     assert!(url.starts_with("https://checkout.paystack.com/"));
     assert!(receipt_id.starts_with("pr_"));
 
     {
         let guard = mock.lock().unwrap();
         let payload = &guard.initialize_payloads[0];
+        assert_eq!(payload["amount"], "10000");
+        assert!(
+            payload.get("channels").is_none(),
+            "hosted checkout should offer every channel enabled on the Paystack account"
+        );
         assert_eq!(
             payload["callback_url"],
             "https://polls.example/api/paystack/callback"
@@ -237,34 +217,112 @@ async fn card_vote_creates_checkout_and_redirects_without_sending_candidate() {
 }
 
 #[tokio::test]
-async fn transfer_vote_returns_instructions_and_stores_expiry() {
+async fn stale_transfer_channel_still_uses_hosted_checkout_with_base_amount() {
     let (app, mock, db) = setup().await;
     let outcome = vote::init_vote(&app, &vote_request(Channel::Transfer), None)
         .await
         .unwrap();
-    let VoteInitOutcome::Transfer {
-        receipt_id,
-        instructions,
-    } = outcome
-    else {
-        panic!("expected transfer")
-    };
-    assert_eq!(instructions.bank.as_deref(), Some("Test Bank"));
-    assert_eq!(instructions.account_number.as_deref(), Some("0123456789"));
-    assert!(instructions.expires_at.unwrap() > now_unix());
+    let VoteInitOutcome { receipt_id, url } = outcome;
+    assert!(url.starts_with("https://checkout.paystack.com/"));
     {
         let guard = mock.lock().unwrap();
-        assert_eq!(guard.charge_payloads[0]["amount"], "10154");
+        let payload = &guard.initialize_payloads[0];
+        assert_eq!(
+            payload["amount"], "10000",
+            "submit the base price; Paystack adds any pass-through fee itself"
+        );
+        assert!(payload.get("channels").is_none());
     }
     let receipt = polls_store::ballots::find_receipt(&db, &receipt_id)
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(receipt.transfer_bank.as_deref(), Some("Test Bank"));
-    assert_eq!(
-        receipt.transfer_account_number.as_deref(),
-        Some("0123456789")
+    assert_eq!(receipt.channel, Some(Channel::Card));
+    assert_eq!(receipt.requested_amount_kobo, 10_000);
+    assert_eq!(receipt.transfer_account_number, None);
+}
+
+#[tokio::test]
+async fn hosted_checkout_settles_when_paystack_reports_grossed_up_amount() {
+    let (app, mock, db) = setup().await;
+    let outcome = vote::init_vote(&app, &vote_request(Channel::Card), None)
+        .await
+        .unwrap();
+    let VoteInitOutcome { receipt_id, .. } = outcome;
+    let reference: String = sqlx::query_scalar("SELECT p.reference FROM payments p JOIN ballots b ON b.id=p.ballot_id WHERE b.receipt_id=?")
+        .bind(&receipt_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    mock.lock().unwrap().verify.insert(
+        reference.clone(),
+        VerifyReply {
+            status: "success".into(),
+
+            amount: 10_153,
+            channel: "bank_transfer".into(),
+            paid_at: chrono::DateTime::<chrono::Utc>::from_timestamp(now_unix(), 0)
+                .unwrap()
+                .to_rfc3339(),
+            signature: None,
+            id: 502,
+        },
     );
+    let event = json!({ "event": "charge.success", "data": { "id": 502, "reference": reference } });
+    webhook::handle_event(&app, &event, now_unix())
+        .await
+        .unwrap();
+    let receipt = polls_store::ballots::find_receipt(&db, &receipt_id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(receipt.status, BallotStatus::Counted);
+    let actual: Option<i64> =
+        sqlx::query_scalar("SELECT actual_amount_kobo FROM payments WHERE reference=?")
+            .bind(&reference)
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    assert_eq!(actual, Some(10_153));
+    assert!(mock.lock().unwrap().refund_posts.is_empty());
+}
+
+#[tokio::test]
+async fn hosted_checkout_underpayment_is_refunded() {
+    let (app, mock, db) = setup().await;
+    let outcome = vote::init_vote(&app, &vote_request(Channel::Card), None)
+        .await
+        .unwrap();
+    let VoteInitOutcome { receipt_id, .. } = outcome;
+    let reference: String = sqlx::query_scalar("SELECT p.reference FROM payments p JOIN ballots b ON b.id=p.ballot_id WHERE b.receipt_id=?")
+        .bind(&receipt_id)
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    mock.lock().unwrap().verify.insert(
+        reference.clone(),
+        VerifyReply {
+            status: "success".into(),
+            amount: 9_999,
+            channel: "card".into(),
+            paid_at: chrono::DateTime::<chrono::Utc>::from_timestamp(now_unix(), 0)
+                .unwrap()
+                .to_rfc3339(),
+            signature: Some("underpaid-card".into()),
+            id: 503,
+        },
+    );
+    let event = json!({ "event": "charge.success", "data": { "id": 503, "reference": reference } });
+    webhook::handle_event(&app, &event, now_unix())
+        .await
+        .unwrap();
+    let receipt = polls_store::ballots::find_receipt(&db, &receipt_id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(receipt.status, BallotStatus::Refunding);
+    assert_eq!(receipt.vote_code, None);
+    assert_eq!(mock.lock().unwrap().refund_posts.len(), 1);
 }
 
 #[tokio::test]
@@ -273,9 +331,7 @@ async fn webhook_settles_once_and_exposes_ballot_code() {
     let outcome = vote::init_vote(&app, &vote_request(Channel::Card), None)
         .await
         .unwrap();
-    let VoteInitOutcome::CardRedirect { receipt_id, .. } = outcome else {
-        panic!()
-    };
+    let VoteInitOutcome { receipt_id, .. } = outcome;
     let reference: String = sqlx::query_scalar("SELECT p.reference FROM payments p JOIN ballots b ON b.id=p.ballot_id WHERE b.receipt_id=?")
         .bind(&receipt_id)
         .fetch_one(&db)
@@ -298,7 +354,6 @@ async fn webhook_settles_once_and_exposes_ballot_code() {
     );
     assert_eq!(code.len(), 22);
 
-    // Replaying the same event must not count twice or refund.
     webhook::handle_event(&app, &event, now_unix())
         .await
         .unwrap();
@@ -308,7 +363,6 @@ async fn webhook_settles_once_and_exposes_ballot_code() {
     assert_eq!(tally.total_counted, 1);
     assert!(mock.lock().unwrap().refund_posts.is_empty());
 
-    // The public ballot code resolves the same candidate-blind receipt.
     let by_code = polls_store::ballots::find_receipt(&db, receipt.vote_code.as_deref().unwrap())
         .await
         .unwrap()
@@ -322,15 +376,13 @@ async fn late_payment_is_refunded_once() {
     let outcome = vote::init_vote(&app, &vote_request(Channel::Card), None)
         .await
         .unwrap();
-    let VoteInitOutcome::CardRedirect { receipt_id, .. } = outcome else {
-        panic!()
-    };
+    let VoteInitOutcome { receipt_id, .. } = outcome;
     let reference: String = sqlx::query_scalar("SELECT p.reference FROM payments p JOIN ballots b ON b.id=p.ballot_id WHERE b.receipt_id=?")
         .bind(&receipt_id)
         .fetch_one(&db)
         .await
         .unwrap();
-    // Paid two days after the close time.
+
     let late = parse_rfc3339("2027-01-06T10:00:00+01:00").unwrap();
     mock.lock().unwrap().verify.insert(
         reference.clone(),
@@ -357,7 +409,6 @@ async fn late_payment_is_refunded_once() {
     assert_eq!(receipt.vote_code, None);
     assert_eq!(mock.lock().unwrap().refund_posts.len(), 1);
 
-    // A second webhook and a reconciliation pass must not send a second refund.
     webhook::handle_event(&app, &event, now_unix())
         .await
         .unwrap();
@@ -371,9 +422,7 @@ async fn concurrent_refund_retry_sends_one_provider_request() {
     let outcome = vote::init_vote(&app, &vote_request(Channel::Card), None)
         .await
         .unwrap();
-    let VoteInitOutcome::CardRedirect { receipt_id, .. } = outcome else {
-        panic!()
-    };
+    let VoteInitOutcome { receipt_id, .. } = outcome;
     let reference: String = sqlx::query_scalar("SELECT p.reference FROM payments p JOIN ballots b ON b.id=p.ballot_id WHERE b.receipt_id=?")
         .bind(&receipt_id)
         .fetch_one(&db)
@@ -393,14 +442,12 @@ async fn concurrent_refund_retry_sends_one_provider_request() {
             id: 701,
         },
     );
-    // Simulate settlement reaching refund_pending without a refund request
-    // (crash between settlement commit and provider call).
+
     let event = json!({ "event": "charge.success", "data": { "id": 701, "reference": reference } });
     webhook::handle_event(&app, &event, now_unix())
         .await
         .unwrap();
-    // One refund was sent; now clear the payment refund state to simulate a
-    // stranded refund_pending row and retry from two callers.
+
     sqlx::query("UPDATE payments SET refund_status=NULL, refund_reference=NULL, refund_amount_kobo=NULL WHERE reference=?")
         .bind(&reference)
         .execute(&db)
@@ -462,7 +509,6 @@ async fn admin_login_session_csrf_and_disable() {
     assert!(!paid.enabled);
     assert_eq!(paid.source, "console");
 
-    // Second admin disables the first; the live session dies immediately.
     let second_id = admin::create_account(&app, &session, "ops", "another-very-strong-password")
         .await
         .unwrap();
@@ -492,7 +538,7 @@ async fn admin_login_session_csrf_and_disable() {
 #[tokio::test]
 async fn worker_cycle_expires_stale_and_settles_pending() {
     let (app, mock, db) = setup().await;
-    // A stale card checkout older than an hour with no payment.
+
     let now = now_unix();
     let old = now - 7200;
     let election_id: i64 =
@@ -528,13 +574,10 @@ async fn worker_cycle_expires_stale_and_settles_pending() {
     .await
     .unwrap();
 
-    // A pending payment old enough to re-check, verified as successful now.
     let outcome = vote::init_vote(&app, &vote_request(Channel::Card), None)
         .await
         .unwrap();
-    let VoteInitOutcome::CardRedirect { receipt_id, .. } = outcome else {
-        panic!()
-    };
+    let VoteInitOutcome { receipt_id, .. } = outcome;
     let reference: String = sqlx::query_scalar("SELECT p.reference FROM payments p JOIN ballots b ON b.id=p.ballot_id WHERE b.receipt_id=?")
         .bind(&receipt_id)
         .fetch_one(&db)

@@ -1,9 +1,3 @@
-//! Paystack HTTP client: initialize card checkout, charge transfer, verify a
-//! transaction, request a refund and poll a refund status.
-//!
-//! The browser callback and webhook body are never trusted as payment proof;
-//! only `verify_transaction` is authoritative.
-
 use std::fmt;
 
 use serde::Deserialize;
@@ -11,9 +5,8 @@ use serde_json::{Value, json};
 
 #[derive(Debug, Clone)]
 pub enum PaystackError {
-    /// Network/timeout/5xx: outcome unknown, safe to retry under the same reference.
     Transport(String),
-    /// Provider explicitly rejected the request.
+
     Rejected(String),
 }
 
@@ -98,8 +91,6 @@ async fn read_json(response: reqwest::Response) -> Result<(bool, Value), Paystac
     Ok((success, body))
 }
 
-/// Check that a secret key is accepted by Paystack without moving money.
-/// Uses the read-only balance endpoint.
 pub async fn verify_key(
     http: &reqwest::Client,
     base: &str,
@@ -153,32 +144,6 @@ async fn initialize_transaction(
         .ok_or_else(|| PaystackError::Transport("provider response had no data".into()))
 }
 
-/// Hosted checkout restricted to the card channel (the default when the
-/// merchant account has card payments active).
-pub async fn initialize_card(
-    http: &reqwest::Client,
-    base: &str,
-    secret: &str,
-    email: &str,
-    reference: &str,
-    amount_kobo: i64,
-    callback_url: &str,
-) -> Result<InitData, PaystackError> {
-    let payload = json!({
-        "email": email,
-        "amount": amount_kobo.to_string(),
-        "reference": reference,
-        "currency": "NGN",
-        "channels": ["card"],
-        "callback_url": callback_url,
-    });
-    initialize_transaction(http, base, secret, &payload).await
-}
-
-/// Hosted checkout with no channel restriction: Paystack offers whichever
-/// payment channels are active on the merchant account. Used when the card
-/// channel is not active, so checkout can still complete through another
-/// channel instead of failing outright.
 pub async fn initialize_hosted(
     http: &reqwest::Client,
     base: &str,
@@ -196,44 +161,6 @@ pub async fn initialize_hosted(
         "callback_url": callback_url,
     });
     initialize_transaction(http, base, secret, &payload).await
-}
-
-pub async fn charge_transfer(
-    http: &reqwest::Client,
-    base: &str,
-    secret: &str,
-    email: &str,
-    reference: &str,
-    amount_kobo: i64,
-    expires_at_rfc3339: &str,
-) -> Result<InitData, PaystackError> {
-    let payload = json!({
-        "email": email,
-        "amount": amount_kobo.to_string(),
-        "reference": reference,
-        "currency": "NGN",
-        "bank_transfer": { "account_expires_at": expires_at_rfc3339 },
-    });
-    let response = http
-        .post(format!("{}/charge", base.trim_end_matches('/')))
-        .bearer_auth(secret)
-        .json(&payload)
-        .send()
-        .await
-        .map_err(|e| PaystackError::Transport(format!("could not reach payment provider: {e}")))?;
-    let (_, body) = read_json(response).await?;
-    let envelope: Envelope<InitData> = serde_json::from_value(body)
-        .map_err(|e| PaystackError::Transport(format!("invalid provider response: {e}")))?;
-    if !envelope.status {
-        return Err(PaystackError::Rejected(
-            envelope
-                .message
-                .unwrap_or_else(|| "provider rejected transfer".into()),
-        ));
-    }
-    envelope
-        .data
-        .ok_or_else(|| PaystackError::Transport("provider response had no data".into()))
 }
 
 pub async fn verify_transaction(
@@ -308,8 +235,6 @@ pub async fn request_refund(
     Ok(ProviderRefund { status })
 }
 
-/// Fetch the provider status of a refund by our idempotency reference.
-/// `Ok(None)` means the provider has no record of that reference.
 pub async fn fetch_refund(
     http: &reqwest::Client,
     base: &str,
@@ -342,7 +267,6 @@ pub async fn fetch_refund(
     Ok(data.and_then(|d| d.get("status").and_then(Value::as_str).map(str::to_owned)))
 }
 
-/// Normalize provider refund statuses to our six stored values.
 pub fn normalize_refund_status(status: &str) -> &'static str {
     match status.to_ascii_lowercase().as_str() {
         "processed" | "success" => "processed",

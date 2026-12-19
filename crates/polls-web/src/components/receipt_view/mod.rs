@@ -1,6 +1,6 @@
 use maud::{Html, html};
 use polls_core::domain::Channel;
-use polls_core::money::{BASE_AMOUNT_KOBO, format_naira, transfer_gross_up};
+use polls_core::money::{BASE_AMOUNT_KOBO, format_naira};
 use polls_core::time::format_datetime_wat;
 use polls_store::ballots::ReceiptRecord;
 
@@ -33,7 +33,7 @@ pub fn render(receipt: &ReceiptRecord) -> Html {
     let amount_kobo = if receipt.requested_amount_kobo > 0 {
         receipt.requested_amount_kobo
     } else {
-        transfer_gross_up(BASE_AMOUNT_KOBO)
+        BASE_AMOUNT_KOBO
     };
     let transfer_amount = format_naira(amount_kobo);
     html! {

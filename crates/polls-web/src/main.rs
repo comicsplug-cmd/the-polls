@@ -1,5 +1,3 @@
-//! The Polls — single Rust binary serving the public site, JSON API, Paystack
-//! webhook/callback and the admin console. Safe Rust only.
 #![forbid(unsafe_code)]
 
 use std::io::Read;

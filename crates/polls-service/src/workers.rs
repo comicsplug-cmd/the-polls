@@ -1,5 +1,3 @@
-//! Background reconciliation and privacy retention loop.
-
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -21,7 +19,6 @@ pub struct WorkerReport {
     pub archived_elections: usize,
 }
 
-/// Spawn the five-minute reconciliation + retention worker.
 pub fn spawn(app: Arc<App>) {
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(Duration::from_secs(300));
@@ -47,7 +44,7 @@ pub async fn run_cycle(app: &App, now: i64) -> Result<WorkerReport, ServiceError
             tracing::warn!(%error, ballot_id = row.ballot_id, "reconciliation settlement failed");
         }
     }
-    // Settling a pending payment can reveal an expired transfer; expire again.
+
     report.expired += ballots::expire_stale_ballots(&app.db, now, 3_600).await?;
 
     let polling = store_refunds::refunds_to_poll(&app.db, now - 600, 50).await?;

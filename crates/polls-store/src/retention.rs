@@ -1,6 +1,3 @@
-//! Privacy retention: archive once at close+60d, detach candidate/location
-//! links, purge payment support data at close+365d.
-
 use sqlx::SqlitePool;
 
 use crate::error::StoreError;
@@ -12,9 +9,6 @@ pub struct RetentionReport {
     pub purged_payments: i64,
 }
 
-/// Run the retention pass. Idempotent: an election is archived exactly once
-/// (checked by the presence of rows in `tally_archives`) before its ballots
-/// are detached. Re-running this never rewrites archived totals.
 pub async fn run_retention(pool: &SqlitePool, now: i64) -> Result<RetentionReport, StoreError> {
     const DAY: i64 = 86_400;
     let cutoff60 = now - 60 * DAY;

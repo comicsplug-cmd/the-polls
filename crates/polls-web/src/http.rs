@@ -1,6 +1,3 @@
-//! HTTP helpers: client identity, cookies, responses, security headers and
-//! the stable JSON error contract.
-
 use std::convert::Infallible;
 use std::net::SocketAddr;
 use std::time::Duration;
@@ -18,15 +15,12 @@ use serde_json::json;
 use crate::shared::layout::{self, PageMeta};
 use crate::state::WebState;
 
-/// Strict CSP: no inline scripts or styles. All JS/CSS is served from /assets.
-pub const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests";
+pub const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://checkout.paystack.com; frame-ancestors 'none'; upgrade-insecure-requests";
 
 pub fn header_str<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     headers.get(name).and_then(|value| value.to_str().ok())
 }
 
-/// Rate-limit bucket key: the rightmost trusted X-Forwarded-For entry (added by
-/// the last proxy we operate), else the socket peer, else "unknown".
 pub fn client_key(headers: &HeaderMap, peer: Option<SocketAddr>, trusted_hops: usize) -> String {
     let hops = trusted_hops.max(1);
     if let Some(list) = header_str(headers, "x-forwarded-for") {
@@ -63,8 +57,6 @@ pub fn admin_token(headers: &HeaderMap) -> Option<String> {
     cookie_value(headers, "polls_admin")
 }
 
-/// Read the device token cookie, or mint a new one (returned with `true` so the
-/// caller can set the cookie).
 pub fn device_token(headers: &HeaderMap) -> (String, bool) {
     if let Some(token) = cookie_value(headers, "polls_device")
         && (16..=128).contains(&token.len())
@@ -195,7 +187,6 @@ pub fn internal_error(state: &WebState, error: impl std::fmt::Display) -> Respon
     )
 }
 
-/// Add security headers to every response, including errors and assets.
 pub async fn security_headers(request: Request, next: Next) -> Response {
     let path = request.uri().path().to_owned();
     let mut response = next.run(request).await;
@@ -246,8 +237,6 @@ pub async fn security_headers(request: Request, next: Next) -> Response {
     response
 }
 
-/// Socket peer address when the server was started with ConnectInfo. Returns
-/// `None` in unit tests that call the router without a TCP connection.
 pub struct PeerAddr(pub Option<SocketAddr>);
 
 impl<S> FromRequestParts<S> for PeerAddr

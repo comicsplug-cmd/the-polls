@@ -1,6 +1,3 @@
--- Admin-console managed secrets and short-lived OAuth states.
--- Secrets are stored encrypted (AEAD, nonce-prefixed) and are never returned
--- to the browser; the console only shows a non-sensitive hint and the source.
 
 CREATE TABLE admin_secrets (
   key TEXT PRIMARY KEY,

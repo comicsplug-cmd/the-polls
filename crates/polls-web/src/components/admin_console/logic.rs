@@ -40,7 +40,7 @@ pub const SETTING_GROUPS: &[SettingGroupDef] = &[
             SettingItemDef {
                 key: "fee_pass_through_confirmed",
                 label: "Paystack fee pass-through",
-                help: "The Paystack fee is added to the payer total and shown in full before payment.",
+                help: "Paystack adds its fee to the payer total and shows the final amount on its checkout page.",
             },
         ],
     },
@@ -173,13 +173,11 @@ pub fn public_status_human(status: &str) -> String {
     }
 }
 
-/// Whether the full refund retry action is offered for a queue row.
 pub fn can_retry_full_refund(ballot_status: &str, refund_status: Option<&str>) -> bool {
     matches!(ballot_status, "refund_pending" | "refund_failed")
         && matches!(refund_status, None | Some("failed" | "rejected"))
 }
 
-/// Whether a surplus refund can be offered for a counted payment.
 pub fn can_refund_surplus(
     ballot_status: &str,
     actual: Option<i64>,

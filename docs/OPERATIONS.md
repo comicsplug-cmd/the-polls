@@ -102,7 +102,6 @@ binary itself so the plaintext is read from stdin rather than an argument:
 
 ```sh
 printf 'your-strong-password' | the-polls --hash-password
-# in Docker:
 printf 'your-strong-password' | docker compose -f docker-compose.prod.yml run --rm -T app the-polls --hash-password
 ```
 

@@ -6,7 +6,6 @@ use polls_core::time::now_unix;
 use polls_service::App;
 use polls_store::{StoreError, elections, tallies};
 
-/// Which family of race a poll belongs to, derived from its slug.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RaceKind {
     President,
@@ -34,7 +33,6 @@ impl RaceKind {
         }
     }
 
-    /// Key used by the admin console filter.
     pub fn key(self) -> &'static str {
         match self {
             Self::President => "president",

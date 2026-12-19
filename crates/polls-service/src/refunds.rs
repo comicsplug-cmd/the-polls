@@ -1,5 +1,3 @@
-//! Refund requests, provider status polling and refund webhooks.
-
 use polls_core::crypto::{random_hex, sha256_hex};
 use polls_core::domain::BallotStatus;
 use polls_core::time::now_unix;
@@ -28,16 +26,14 @@ pub enum RefundRefresh {
     NotFound,
 }
 
-/// Request a full or surplus refund. The claim is taken atomically before the
-/// provider call, so a second caller can never send a second refund.
 pub async fn request_refund(
     app: &App,
     ballot_id: i64,
     kind: RefundKind,
     now: i64,
 ) -> Result<RefundOutcome, ServiceError> {
-    let secret = app
-        .config
+    let effective = app.effective_config().await;
+    let secret = effective
         .paystack_secret
         .as_deref()
         .ok_or_else(|| ServiceError::Config("Payment provider is not configured".into()))?;
@@ -55,7 +51,7 @@ pub async fn request_refund(
     };
     match paystack::request_refund(
         &app.http,
-        &app.config.paystack_api_base,
+        &effective.paystack_api_base,
         secret,
         &data.provider_identifier,
         &data.refund_reference,
@@ -72,13 +68,9 @@ pub async fn request_refund(
                 _ => RefundOutcome::Submitted,
             })
         }
-        Err(PaystackError::Transport(message)) => {
-            // Outcome unknown: leave the claim pending so the worker can poll
-            // or re-issue under the same idempotency reference.
-            Err(ServiceError::PaymentProvider(format!(
-                "Payment provider did not confirm the refund request ({message}); it will be re-checked automatically."
-            )))
-        }
+        Err(PaystackError::Transport(message)) => Err(ServiceError::PaymentProvider(format!(
+            "Payment provider did not confirm the refund request ({message}); it will be re-checked automatically."
+        ))),
         Err(PaystackError::Rejected(message)) => {
             tracing::warn!(%message, "provider rejected refund request");
             refunds::update_refund_status(&app.db, ballot_id, "needs_attention", data.kind, now)
@@ -95,14 +87,14 @@ pub async fn refresh_refund(
     kind: RefundKind,
     now: i64,
 ) -> Result<RefundRefresh, ServiceError> {
-    let secret = app
-        .config
+    let effective = app.effective_config().await;
+    let secret = effective
         .paystack_secret
         .as_deref()
         .ok_or_else(|| ServiceError::Config("Payment provider is not configured".into()))?;
     match paystack::fetch_refund(
         &app.http,
-        &app.config.paystack_api_base,
+        &effective.paystack_api_base,
         secret,
         refund_reference,
     )
@@ -120,7 +112,6 @@ pub async fn refresh_refund(
     }
 }
 
-/// Operator-triggered status refresh for a receipt's refund.
 pub async fn check_refund_for_receipt(
     app: &App,
     receipt_id: &str,
@@ -141,12 +132,12 @@ pub async fn check_refund_for_receipt(
     let Some(reference) = record.refund_reference else {
         return Err(ServiceError::NotFound("Refund reference not found".into()));
     };
-    let secret = app
-        .config
+    let effective = app.effective_config().await;
+    let secret = effective
         .paystack_secret
         .as_deref()
         .ok_or_else(|| ServiceError::Config("Payment provider is not configured".into()))?;
-    match paystack::fetch_refund(&app.http, &app.config.paystack_api_base, secret, &reference).await
+    match paystack::fetch_refund(&app.http, &effective.paystack_api_base, secret, &reference).await
     {
         Ok(Some(status)) => {
             let normalized = paystack::normalize_refund_status(&status);
@@ -162,7 +153,6 @@ pub async fn check_refund_for_receipt(
     }
 }
 
-/// Retry a full refund from the console.
 pub async fn retry_full_refund(
     app: &App,
     receipt_id: &str,
@@ -192,7 +182,6 @@ pub async fn retry_full_refund(
     }
 }
 
-/// Refund the surplus on a counted overpayment from the console.
 pub async fn refund_surplus(
     app: &App,
     receipt_id: &str,
@@ -219,8 +208,6 @@ pub async fn refund_surplus(
     }
 }
 
-/// Handle a `refund.*` webhook event. Returns Ok(()) for unknown references so
-/// Paystack stops retrying.
 pub async fn handle_refund_webhook(
     app: &App,
     value: &Value,
@@ -276,7 +263,6 @@ pub async fn handle_refund_webhook(
     Ok(())
 }
 
-/// Re-issue refund requests that were committed but never reached the provider.
 pub async fn sweep_unsent_refunds(app: &App, now: i64) -> Result<u64, ServiceError> {
     let ids = refunds::unsent_refunds(&app.db, now - 600, 25).await?;
     let mut sent = 0_u64;
@@ -296,12 +282,10 @@ pub async fn sweep_unsent_refunds(app: &App, now: i64) -> Result<u64, ServiceErr
     Ok(sent)
 }
 
-/// Refund queue for the admin console.
 pub async fn refund_queue(app: &App) -> Result<Vec<RefundQueueRow>, ServiceError> {
     Ok(refunds::refund_queue(&app.db).await?)
 }
 
-/// Current time helper for callers that do not import core::time.
 pub fn current_time() -> i64 {
     now_unix()
 }

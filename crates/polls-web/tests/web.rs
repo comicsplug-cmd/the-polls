@@ -1,7 +1,3 @@
-//! Router-level integration tests for the public site, JSON API, Paystack
-//! endpoints and the admin console. Requests go through the real Axum router
-//! (middleware, extractors, headers, forms) with only Paystack mocked.
-
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -35,9 +31,7 @@ fn admin_hash() -> &'static str {
 #[derive(Default)]
 struct MockState {
     initialize_payloads: Vec<Value>,
-    charge_payloads: Vec<Value>,
     initialize_auth: Vec<String>,
-    charge_auth: Vec<String>,
     balance_keys: Vec<String>,
     google_codes: HashMap<String, String>,
 }
@@ -122,45 +116,10 @@ async fn google_userinfo(State(_state): State<Shared>, headers: HeaderMap) -> Js
     }
 }
 
-async fn charge(
-    State(state): State<Shared>,
-    headers: HeaderMap,
-    Json(payload): Json<Value>,
-) -> Json<Value> {
-    {
-        let mut guard = state.lock().unwrap();
-        guard.charge_payloads.push(payload.clone());
-        guard.charge_auth.push(
-            headers
-                .get("authorization")
-                .and_then(|value| value.to_str().ok())
-                .unwrap_or("")
-                .to_owned(),
-        );
-    }
-    let reference = payload["reference"].as_str().unwrap_or("").to_owned();
-    let expires = polls_core::time::now_unix() + 3600;
-    let expires_at = chrono::DateTime::<chrono::Utc>::from_timestamp(expires, 0)
-        .unwrap()
-        .to_rfc3339();
-    Json(json!({
-        "status": true,
-        "data": {
-            "reference": reference,
-            "bank": { "name": "Test Bank" },
-            "account_name": "THE POLLS",
-            "account_number": "0123456789",
-            "account_expires_at": expires_at,
-            "display_text": "Transfer the exact amount before it expires."
-        }
-    }))
-}
-
 async fn start_mock() -> (String, Shared) {
     let state: Shared = Arc::new(Mutex::new(MockState::default()));
     let app = Router::new()
         .route("/transaction/initialize", post(initialize))
-        .route("/charge", post(charge))
         .route("/balance", axum::routing::get(balance))
         .route("/token", post(google_token))
         .route("/userinfo", axum::routing::get(google_userinfo))
@@ -184,8 +143,6 @@ async fn setup() -> TestEnv {
     setup_with(&[]).await
 }
 
-/// Demo-mode configuration: Paystack test key, payments ready, every poll that
-/// is `included` in the seed is open. Individual tests override single keys.
 async fn setup_with(overrides: &[(&str, &str)]) -> TestEnv {
     let (base, mock) = start_mock().await;
     let mut pairs: HashMap<String, String> = HashMap::from([
@@ -498,8 +455,11 @@ async fn election_page_renders_ballot_form_and_candidate_roster() {
     assert!(body.contains("action=\"/vote\""));
     assert!(body.contains("name=\"candidate_party\""));
     assert!(!body.contains("value=\"card\""));
-    assert!(body.contains("Pay with Transfer only"));
-    assert!(body.contains("₦101.54"));
+    assert!(!body.contains("value=\"transfer\""));
+    assert!(body.contains("Paystack"));
+    assert!(body.contains("₦100"));
+    assert!(body.contains("Continue to Paystack"));
+    assert!(!body.contains("₦101.53"));
     assert!(body.contains("name=\"accepted_terms\""));
     assert!(body.contains("Candidate roster"));
     assert!(body.contains("Tinubu Bola Ahmed"));
@@ -704,50 +664,64 @@ async fn vote_init_json_validates_and_returns_checkout_contract() {
             .contains("Choose a listed candidate")
     );
 
-    // Even a stale `channel: "card"` client is forced onto Pay with Transfer;
-    // no hosted-checkout URL is issued.
-    let forced = create_checkout(&env, "card").await;
-    assert!(forced["receipt_id"].as_str().unwrap().starts_with("pr_"));
-    assert_eq!(forced["channel"], "transfer");
-    assert_eq!(forced["base_amount_kobo"], 10_000);
-    assert_eq!(forced["requested_amount_kobo"], 10_154);
-    assert_eq!(forced["estimated_fee_kobo"], 154);
-    assert!(forced["checkout_url"].is_null());
-    assert_eq!(forced["transfer"]["amount_kobo"], 10_154);
-    assert_eq!(forced["transfer"]["account_number"], "0123456789");
-    assert!(env.mock.lock().unwrap().initialize_payloads.is_empty());
+    let checkout = create_checkout(&env, "card").await;
+    assert!(checkout["receipt_id"].as_str().unwrap().starts_with("pr_"));
+    assert_eq!(checkout["channel"], "card");
+    assert_eq!(checkout["base_amount_kobo"], 10_000);
+    assert_eq!(checkout["requested_amount_kobo"], 10_000);
+    assert_eq!(checkout["estimated_fee_kobo"], 0);
+    assert!(
+        checkout["checkout_url"]
+            .as_str()
+            .unwrap()
+            .starts_with("https://checkout.paystack.com/")
+    );
+    assert!(checkout["transfer"].is_null());
+    {
+        let guard = env.mock.lock().unwrap();
+        let payload = guard.initialize_payloads.last().unwrap();
+        assert_eq!(
+            payload["amount"], "10000",
+            "submit the base price; Paystack adds its own pass-through fee"
+        );
+        assert!(
+            payload.get("channels").is_none(),
+            "hosted checkout should offer every channel enabled on the Paystack account"
+        );
+    }
 
-    let transfer = create_checkout(&env, "transfer").await;
-    assert_eq!(transfer["channel"], "transfer");
-    assert_eq!(transfer["base_amount_kobo"], 10_000);
-    assert_eq!(transfer["requested_amount_kobo"], 10_154);
-    assert_eq!(transfer["estimated_fee_kobo"], 154);
-    assert!(transfer["checkout_url"].is_null());
-    assert_eq!(transfer["transfer"]["amount_kobo"], 10_154);
-    assert_eq!(transfer["transfer"]["account_number"], "0123456789");
-    assert_eq!(transfer["transfer"]["bank"], "Test Bank");
-    assert!(transfer["transfer"]["expires_at"].as_i64().unwrap() > polls_core::time::now_unix());
+    let stale = create_checkout(&env, "transfer").await;
+    assert_eq!(stale["channel"], "card");
+    assert_eq!(stale["base_amount_kobo"], 10_000);
+    assert_eq!(stale["requested_amount_kobo"], 10_000);
+    assert_eq!(stale["estimated_fee_kobo"], 0);
+    assert!(
+        stale["checkout_url"]
+            .as_str()
+            .unwrap()
+            .starts_with("https://checkout.paystack.com/")
+    );
+    assert!(stale["transfer"].is_null());
+    let guard = env.mock.lock().unwrap();
+    assert_eq!(guard.initialize_payloads.len(), 2);
+    assert_eq!(guard.initialize_payloads[1]["amount"], "10000");
+    assert!(guard.initialize_payloads[1].get("channels").is_none());
 }
 
 #[tokio::test]
 async fn receipt_pages_are_candidate_blind_and_refreshable() {
     let env = setup().await;
-    let transfer = create_checkout(&env, "transfer").await;
-    let receipt_id = transfer["receipt_id"].as_str().unwrap().to_owned();
+    let checkout = create_checkout(&env, "card").await;
+    let receipt_id = checkout["receipt_id"].as_str().unwrap().to_owned();
 
     let (status, headers, body) = read(get(&env, &format!("/receipt/{receipt_id}")).await).await;
     assert_eq!(status, StatusCode::OK);
     assert_security_headers(&headers);
     assert_page_shell(&body);
     assert!(body.contains(&receipt_id));
-    assert!(body.contains("Test Bank"));
-    assert!(body.contains("0123456789"));
-    assert!(
-        body.contains("₦101.54"),
-        "receipt must show the exact transfer amount"
-    );
-    assert!(body.contains("Amount to transfer"));
     assert!(body.contains("data-receipt-poll"));
+    assert!(!body.contains("Amount to transfer"));
+    assert!(!body.contains("0123456789"));
     assert!(!body.to_lowercase().contains("tinubu"));
     assert!(
         !body.contains(">APC<"),
@@ -758,7 +732,6 @@ async fn receipt_pages_are_candidate_blind_and_refreshable() {
     let (status, _, body) = read(get(&env, &format!("/receipt/{receipt_id}/fragment")).await).await;
     assert_eq!(status, StatusCode::OK);
     assert!(body.contains("data-receipt-poll"));
-    assert!(body.contains("₦101.54"));
     assert!(!body.contains("APC"));
     assert!(!body.contains("poll_"));
 
@@ -772,18 +745,31 @@ async fn receipt_pages_are_candidate_blind_and_refreshable() {
 }
 
 #[tokio::test]
-async fn vote_form_forces_transfer_redirect_and_sets_device_cookie() {
+async fn vote_form_redirects_to_paystack_and_sets_device_cookie() {
     let env = setup().await;
-    // A stale card submission must not reach Paystack hosted checkout.
+
     let body = format!(
-        "election=president-2027&candidate_party=APC&country_code=NG&state_code=LA&accepted_terms=1&terms_version={TERMS}&channel=card"
+        "election=president-2027&candidate_party=APC&country_code=NG&state_code=LA&accepted_terms=1&terms_version={TERMS}&channel=transfer"
     );
     let response = post_form(&env, "/vote", &body).await;
     let (status, headers, _) = read(response).await;
     assert_eq!(status, StatusCode::SEE_OTHER);
     let location = header_value(&headers, "location");
-    assert!(location.starts_with("/receipt/pr_"), "got {location}");
-    assert!(env.mock.lock().unwrap().initialize_payloads.is_empty());
+    assert!(
+        location.starts_with("https://checkout.paystack.com/"),
+        "got {location}"
+    );
+    assert!(
+        header_value(&headers, "content-security-policy")
+            .contains("form-action 'self' https://checkout.paystack.com"),
+        "CSP must allow the form redirect to Paystack on every browser"
+    );
+    {
+        let guard = env.mock.lock().unwrap();
+        let payload = guard.initialize_payloads.last().unwrap();
+        assert_eq!(payload["amount"], "10000");
+        assert!(payload.get("channels").is_none());
+    }
     let cookies = headers
         .get_all(header::SET_COOKIE)
         .iter()
@@ -796,13 +782,16 @@ async fn vote_form_forces_transfer_redirect_and_sets_device_cookie() {
     assert!(cookies.contains("Secure"));
 
     let body = format!(
-        "election=president-2027&candidate_party=LP&accepted_terms=1&terms_version={TERMS}&channel=transfer"
+        "election=president-2027&candidate_party=LP&accepted_terms=1&terms_version={TERMS}&channel=card"
     );
     let response = post_form(&env, "/vote", &body).await;
     let (status, headers, _) = read(response).await;
     assert_eq!(status, StatusCode::SEE_OTHER);
     let location = header_value(&headers, "location");
-    assert!(location.starts_with("/receipt/pr_"), "got {location}");
+    assert!(
+        location.starts_with("https://checkout.paystack.com/"),
+        "got {location}"
+    );
 }
 
 #[tokio::test]
@@ -819,7 +808,6 @@ async fn vote_form_errors_rerender_ballot_and_rate_limit_returns_429() {
     assert!(html.contains("Choose a listed candidate"));
     assert!(html.contains("name=\"candidate_party\""));
 
-    // VoteInit allows 12 hits per window per client key; the error above was hit 1.
     for _ in 0..11 {
         let response =
             post_form_with(&env, "/vote", &body, &[("x-forwarded-for", "203.0.113.9")]).await;
@@ -875,7 +863,7 @@ async fn assets_and_metadata_are_served_with_expected_headers() {
     );
     assert_security_headers(&headers);
     assert!(body.contains(":root"));
-    assert!(body.contains("/* ===== shared/styles/tokens.css ===== */"));
+    assert!(body.contains("--green-deep"));
 
     let (status, headers, body) = read(get(&env, "/assets/app.js").await).await;
     assert_eq!(status, StatusCode::OK);
@@ -978,7 +966,6 @@ async fn admin_requires_login_and_marks_pages_noindex() {
     assert!(!body.contains("Signed in as"));
     assert!(body.contains("noindex"));
 
-    // Mutating routes without a session bounce back to the login page.
     for (uri, body) in [
         (
             "/admin/settings",
@@ -1030,7 +1017,7 @@ async fn admin_login_rejects_bad_credentials_and_rate_limits() {
     let (status, headers, body) = read(response).await;
     assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
     let retry: u64 = header_value(&headers, "retry-after").parse().unwrap();
-    // Password hashing consumes part of the window on slow CI runners.
+
     assert!((560..=600).contains(&retry), "retry-after was {retry}");
     assert!(body.contains("Too many requests"));
 }
@@ -1077,7 +1064,6 @@ async fn admin_session_cookie_csrf_and_logout() {
     let csrf = extract_csrf(&body);
     assert!(!csrf.is_empty());
 
-    // Wrong CSRF is rejected before touching state.
     let response = post_form_with(
         &env,
         "/admin/settings",
@@ -1100,7 +1086,6 @@ async fn admin_session_cookie_csrf_and_logout() {
         "rejected request must not write a setting"
     );
 
-    // Logout deletes the session and clears the cookie.
     let response = post_form_with(
         &env,
         "/admin/logout",
@@ -1150,7 +1135,6 @@ async fn admin_can_toggle_settings_update_roster_close_reopen_and_create_account
     assert_eq!(value, "false");
     assert!(updated_by > 0);
 
-    // Unknown setting keys are rejected with a rendered error, not a redirect.
     let response = post_form_with(
         &env,
         "/admin/settings",
@@ -1222,7 +1206,6 @@ async fn admin_can_toggle_settings_update_roster_close_reopen_and_create_account
             .unwrap();
     assert!(closed_at.is_none());
 
-    // Account creation validates the confirmation and password length.
     let response = post_form_with(
         &env,
         "/admin/accounts",
@@ -1283,7 +1266,6 @@ async fn admin_can_toggle_settings_update_roster_close_reopen_and_create_account
         .unwrap();
     assert_eq!(active, 0);
 
-    // Every mutating action is in the audit trail, and the dashboard renders it.
     let actions: Vec<String> = sqlx::query_scalar("SELECT action FROM admin_audit ORDER BY id")
         .fetch_all(&env.db)
         .await
@@ -1349,7 +1331,6 @@ async fn admin_refund_actions_handle_missing_receipt_and_queue_rendering() {
     let (cookie, csrf) = login(&env).await;
     let auth = [("cookie", cookie.as_str())];
 
-    // An unknown receipt is a client-visible error rendered in the console.
     let response = post_form_with(
         &env,
         "/admin/refunds/retry",
@@ -1408,7 +1389,6 @@ async fn disabling_an_admin_ends_their_live_session() {
             .2,
     );
 
-    // ops disables the bootstrap admin; the bootstrap session dies immediately.
     let bootstrap_id: i64 = sqlx::query_scalar("SELECT id FROM admins WHERE username='admin'")
         .fetch_one(&env.db)
         .await
@@ -1427,7 +1407,6 @@ async fn disabling_an_admin_ends_their_live_session() {
     assert!(body.contains("Your session expired or was ended. Sign in again."));
     assert!(!body.contains("Signed in as"));
 
-    // ops cannot disable their own account.
     let ops_id: i64 = sqlx::query_scalar("SELECT id FROM admins WHERE username='ops'")
         .fetch_one(&env.db)
         .await
@@ -1482,7 +1461,6 @@ async fn admin_can_change_own_password_and_other_sessions_are_signed_out() {
     let (cookie, csrf) = login(&env).await;
     let auth = [("cookie", cookie.as_str())];
 
-    // A second live session for the same admin, created before the change.
     let second_login = post_form(
         &env,
         "/admin/login",
@@ -1493,8 +1471,6 @@ async fn admin_can_change_own_password_and_other_sessions_are_signed_out() {
     assert_eq!(status, StatusCode::SEE_OTHER);
     let other_cookie = extract_admin_cookie(&headers);
 
-    // Wrong current password, mismatched confirmation and short password all
-    // re-render the console with a clear error and change nothing.
     let response = post_form_with(
         &env,
         "/admin/password",
@@ -1543,7 +1519,6 @@ async fn admin_can_change_own_password_and_other_sessions_are_signed_out() {
         "/admin?notice=password_changed#accounts"
     );
 
-    // The current session survives; the other session is signed out.
     let (status, _, body) =
         read(get_with(&env, "/admin?notice=password_changed", &auth).await).await;
     assert_eq!(status, StatusCode::OK);
@@ -1553,7 +1528,6 @@ async fn admin_can_change_own_password_and_other_sessions_are_signed_out() {
     let (_, _, body) = read(get_with(&env, "/admin", &[("cookie", &other_cookie)]).await).await;
     assert!(body.contains("Your session expired or was ended. Sign in again."));
 
-    // Old password no longer works; the new one does.
     let response = post_form(
         &env,
         "/admin/login",
@@ -1581,12 +1555,9 @@ async fn admin_can_change_own_password_and_other_sessions_are_signed_out() {
 
 #[tokio::test]
 async fn checkout_email_uses_a_paystack_accepted_domain() {
-    // The deployment used to carry receipts.invalid, which Paystack rejects
-    // with `"email" must be a valid email`. A reserved value is now ignored and
-    // the public host is used instead.
     let env = setup_with(&[("PAYSTACK_SYNTHETIC_EMAIL_DOMAIN", "receipts.invalid")]).await;
     create_checkout(&env, "card").await;
-    let payloads = env.mock.lock().unwrap().charge_payloads.clone();
+    let payloads = env.mock.lock().unwrap().initialize_payloads.clone();
     let email = payloads.last().unwrap()["email"]
         .as_str()
         .unwrap()
@@ -1594,13 +1565,16 @@ async fn checkout_email_uses_a_paystack_accepted_domain() {
     let domain = email.split_once('@').unwrap().1.to_owned();
     assert_eq!(domain, "thepolls.site");
     assert!(!domain.ends_with(".invalid"));
-    // Paystack's initialize endpoint only allows - . = and alphanumerics.
+
     let reference = payloads.last().unwrap()["reference"]
         .as_str()
         .unwrap()
         .to_owned();
     assert!(reference.starts_with("poll-"), "reference was {reference}");
-    assert!(!reference.contains('_'), "underscore breaks card checkout");
+    assert!(
+        !reference.contains('_'),
+        "underscore breaks Paystack checkout"
+    );
 
     let env = setup_with(&[
         ("PUBLIC_BASE_URL", "https://thepolls.site"),
@@ -1608,7 +1582,7 @@ async fn checkout_email_uses_a_paystack_accepted_domain() {
     ])
     .await;
     create_checkout(&env, "card").await;
-    let payloads = env.mock.lock().unwrap().charge_payloads.clone();
+    let payloads = env.mock.lock().unwrap().initialize_payloads.clone();
     let email = payloads.last().unwrap()["email"]
         .as_str()
         .unwrap()
@@ -1643,7 +1617,7 @@ async fn admin_can_save_paystack_keys_encrypted_and_checkout_uses_them() {
     );
 
     create_checkout(&env, "card").await;
-    let auth = env.mock.lock().unwrap().charge_auth.clone();
+    let auth = env.mock.lock().unwrap().initialize_auth.clone();
     assert_eq!(
         auth.last().map(String::as_str),
         Some("Bearer sk_test_console_key_1234567890"),
@@ -1717,7 +1691,6 @@ async fn google_signin_creates_allowlisted_admin_and_rejects_others() {
         rest.split('&').next().unwrap().to_owned()
     }
 
-    // Allowlisted email: creates the admin account and signs in.
     let (status, headers, body) = read(get(&env, "/admin/auth/google").await).await;
     let state = state_from(&headers, status, &body);
     let (status, headers, _) = read(
@@ -1741,7 +1714,6 @@ async fn google_signin_creates_allowlisted_admin_and_rejects_others() {
             .unwrap();
     assert_eq!(admins.len(), 1);
 
-    // The state token is one-time.
     let (status, _, body) = read(
         get(
             &env,
@@ -1753,7 +1725,6 @@ async fn google_signin_creates_allowlisted_admin_and_rejects_others() {
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert!(body.contains("expired or was already used"));
 
-    // Email outside the allowlist is refused.
     let (status, headers, body) = read(get(&env, "/admin/auth/google").await).await;
     let state = state_from(&headers, status, &body);
     let (status, _, body) = read(
@@ -1767,7 +1738,6 @@ async fn google_signin_creates_allowlisted_admin_and_rejects_others() {
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert!(body.contains("allowlist"));
 
-    // Unverified Google email is refused.
     let (status, headers, body) = read(get(&env, "/admin/auth/google").await).await;
     let state = state_from(&headers, status, &body);
     let (status, _, body) = read(
@@ -1781,7 +1751,6 @@ async fn google_signin_creates_allowlisted_admin_and_rejects_others() {
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert!(body.contains("not verified"));
 
-    // Password sign-in still works alongside Google.
     let response = post_form(
         &env,
         "/admin/login",
@@ -1805,7 +1774,6 @@ async fn tallies_carry_not_inec_watermark_and_export_button() {
     assert!(body.contains("data-export-title=\"President of Nigeria\""));
     assert!(body.contains("data-export-url=\"https://polls.example/election/president-2027\""));
 
-    // Compact result cards on the home page carry the watermark too.
     let (_, _, home) = read(get(&env, "/").await).await;
     assert!(home.contains("not-inec-watermark"));
     assert!(
@@ -1834,18 +1802,14 @@ async fn federal_and_state_pages_list_senate_house_and_assembly_races() {
     assert!(state.contains("Aba North State Constituency"));
     assert!(state.contains("data-race-filter=\"assembly\""));
     assert!(state.contains("/election/assembly-abia-aba-north-2027"));
-    // The query filters assembly races to Abia.
+
     assert!(!state.contains("Ikeja I State Constituency"));
 
-    // The assembly race page renders its candidates and is vote-locked while
-    // the roster is pending QA.
     let (status, _, race) = read(get(&env, "/election/assembly-abia-aba-north-2027").await).await;
     assert_eq!(status, StatusCode::OK);
     assert!(race.contains("Ukata Kalu"));
     assert!(race.contains("ROSTER QA PENDING") || race.contains("Roster QA pending"));
 
-    // A new senate race is classified correctly and does not leak into the
-    // governorship state finder.
     let (_, _, home) = read(get(&env, "/").await).await;
     assert!(home.contains("109 races"));
     assert!(home.contains("350 races"));

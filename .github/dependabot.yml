@@ -1,8 +1,3 @@
-# Dependency updates.
-#
-# The payment path depends on `sqlx`, `axum`, `reqwest`, `argon2` and `hmac`.
-# A security release in any of them should arrive as a reviewable pull request
-# rather than as a surprise during a poll window.
 version: 2
 
 updates:
@@ -14,8 +9,6 @@ updates:
     commit-message:
       prefix: "deps(rust)"
     groups:
-      # Patch bumps arrive together; a major bump stays on its own so the
-      # migration notes get read.
       patch-and-minor:
         applies-to: version-updates
         update-types: ["patch", "minor"]

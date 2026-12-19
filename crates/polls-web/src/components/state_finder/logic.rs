@@ -20,8 +20,6 @@ fn words(value: &str) -> Vec<String> {
         .collect()
 }
 
-/// Match a query against a race using word prefixes, not raw substrings:
-/// "Rivers" must not match "Cross River State" through "river"+"s".
 pub fn matches(poll: &FinderPoll, query: &str) -> bool {
     let terms: Vec<String> = words(query);
     if terms.is_empty() {

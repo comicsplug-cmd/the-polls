@@ -74,8 +74,6 @@ fn race_status_note(item: &ElectionWithTally) -> String {
     }
 }
 
-/// Grouped list of races (by state/region) with a client-side filter. Used for
-/// the Senate, House of Representatives and State House of Assembly sections.
 fn race_directory(
     items: &[ElectionWithTally],
     id: &str,
@@ -138,7 +136,6 @@ fn race_directory(
     }
 }
 
-/// The home page grid wrapper that the browser refreshes every 30 seconds.
 pub fn grid_wrapper(
     items: &[ElectionWithTally],
     demo: bool,
@@ -600,8 +597,6 @@ async fn state_inner(
     Ok(page_response(state, StatusCode::OK, &meta, content))
 }
 
-/// Render the full election detail page with an explicit status code (also
-/// used by POST /vote on error).
 pub async fn render_election_with_status(
     state: &WebState,
     slug: &str,
@@ -767,7 +762,6 @@ pub async fn render_election_with_status(
     Ok(page_response(state, status, &meta, content))
 }
 
-/// Render the full election detail page (200 OK).
 pub async fn render_election_page(
     state: &WebState,
     slug: &str,
@@ -881,7 +875,7 @@ pub async fn receipt(
             &state,
             StatusCode::NOT_FOUND,
             "We could not find this receipt.",
-            "No ballot matches that identifier. If you paid by transfer, the receipt is ready as soon as checkout creates it — check the link you were shown before paying.",
+            "No ballot matches that identifier. If you started a Paystack checkout, the receipt is ready as soon as checkout creates it — check the link you were shown before paying.",
             "/find",
             "Try another code",
         ),

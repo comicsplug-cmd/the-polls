@@ -24,7 +24,6 @@ pub enum ServiceError {
 }
 
 impl ServiceError {
-    /// Stable machine-readable code for the JSON API error contract.
     pub fn code(&self) -> &'static str {
         match self {
             Self::Store(_) => "store_fault",
@@ -39,7 +38,6 @@ impl ServiceError {
         }
     }
 
-    /// HTTP status code for the error contract.
     pub fn http_status(&self) -> u16 {
         match self {
             Self::Validation(_) => 400,

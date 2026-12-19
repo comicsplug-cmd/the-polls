@@ -1,5 +1,3 @@
-//! Election and candidate queries.
-
 use polls_core::domain::{Candidate, Election, RosterStatus};
 use sqlx::{FromRow, SqlitePool};
 
@@ -107,8 +105,6 @@ pub async fn list_candidates(
         .collect())
 }
 
-/// Candidate id for a party code in an election. Callers trim and uppercase
-/// the party code first.
 pub async fn find_candidate_id(
     pool: &SqlitePool,
     election_id: i64,

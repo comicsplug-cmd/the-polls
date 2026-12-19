@@ -237,43 +237,22 @@ pub async fn vote_init_json(
         return crate::http::api_rate_limited(limited.retry_after);
     }
     let device = crate::http::header_str(&headers, "x-device-token");
-    // Card/hosted checkout is retired; ignore any stale client channel and
-    // settle on Pay with Transfer for every ballot.
+
     let mut request = request;
-    request.channel = Channel::Transfer;
+    request.channel = Channel::Card;
     match polls_service::vote::init_vote(&state.app, &request, device).await {
-        Ok(outcome) => match outcome {
-            polls_service::vote::VoteInitOutcome::CardRedirect { receipt_id, url } => api_json(
-                StatusCode::OK,
-                json!({
-                    "receipt_id": receipt_id,
-                    "channel": "card",
-                    "base_amount_kobo": BASE_AMOUNT_KOBO,
-                    "requested_amount_kobo": BASE_AMOUNT_KOBO,
-                    "estimated_fee_kobo": 0,
-                    "checkout_url": url,
-                    "transfer": Value::Null,
-                }),
-            ),
-            polls_service::vote::VoteInitOutcome::Transfer {
-                receipt_id,
-                instructions,
-            } => {
-                let requested = instructions.amount_kobo;
-                api_json(
-                    StatusCode::OK,
-                    json!({
-                        "receipt_id": receipt_id,
-                        "channel": "transfer",
-                        "base_amount_kobo": BASE_AMOUNT_KOBO,
-                        "requested_amount_kobo": requested,
-                        "estimated_fee_kobo": requested - BASE_AMOUNT_KOBO,
-                        "checkout_url": Value::Null,
-                        "transfer": instructions,
-                    }),
-                )
-            }
-        },
+        Ok(polls_service::vote::VoteInitOutcome { receipt_id, url }) => api_json(
+            StatusCode::OK,
+            json!({
+                "receipt_id": receipt_id,
+                "channel": "card",
+                "base_amount_kobo": BASE_AMOUNT_KOBO,
+                "requested_amount_kobo": BASE_AMOUNT_KOBO,
+                "estimated_fee_kobo": 0,
+                "checkout_url": url,
+                "transfer": Value::Null,
+            }),
+        ),
         Err(error) => api_service_error(error),
     }
 }

@@ -1,14 +1,8 @@
-# Single-binary build for The Polls: Axum + SQLite (bundled) + Maud UI.
-# The result is one static-ish executable with the stylesheet, JS, seed data
-# and migrations embedded; the runtime image only needs CA certificates.
 
 FROM rust:1.94-bookworm AS build
 
 WORKDIR /app
 
-# Copy the workspace manifests first so dependency compilation is cached
-# independently of source edits. The dummy crate roots satisfy Cargo's
-# workspace resolution without compiling the real application yet.
 COPY Cargo.toml Cargo.lock ./
 COPY crates/polls-core/Cargo.toml crates/polls-core/Cargo.toml
 COPY crates/polls-store/Cargo.toml crates/polls-store/Cargo.toml
@@ -22,8 +16,6 @@ RUN mkdir -p crates/polls-core/src crates/polls-store/src crates/polls-service/s
     && printf 'fn main() {}\\n' > crates/polls-web/src/main.rs \
     && cargo build --release --locked -p polls-web || true
 
-# Copy the real sources, assets, seed data and build script, then touch the
-# crate roots so Cargo cannot reuse the placeholder fingerprints above.
 COPY crates ./crates
 COPY data ./data
 RUN find crates -name '*.rs' -exec touch {} + \

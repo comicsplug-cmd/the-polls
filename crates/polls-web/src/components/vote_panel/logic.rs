@@ -36,36 +36,15 @@ pub fn state_body(state: PollState, open_at: i64, roster: RosterStatus) -> Strin
 
 pub fn submit_hint(state: PollState) -> &'static str {
     match state {
-        PollState::Open => "Choose a ticket, accept the terms, then continue to secure payment.",
+        PollState::Open => {
+            "Choose a ticket, accept the terms, then continue to Paystack's secure checkout."
+        }
         PollState::Closed | PollState::ForceClosed => "This poll has closed.",
         PollState::Scheduled => "Voting has not opened yet.",
         PollState::RosterPending => "The candidate roster is still being verified.",
         PollState::Excluded => "This poll is not included in paid polling.",
         PollState::CheckoutLocked => "Checkout is locked until payments are configured.",
     }
-}
-
-pub fn transfer_total_note() -> String {
-    let total = polls_core::money::transfer_gross_up(polls_core::money::BASE_AMOUNT_KOBO);
-    let fee = total - polls_core::money::BASE_AMOUNT_KOBO;
-    format!(
-        "Pay with Transfer total: {} (₦100 ballot + estimated {} fee).",
-        polls_core::money::format_naira(total),
-        polls_core::money::format_naira(fee)
-    )
-}
-
-pub fn transfer_total_amount() -> String {
-    polls_core::money::format_naira(polls_core::money::transfer_gross_up(
-        polls_core::money::BASE_AMOUNT_KOBO,
-    ))
-}
-
-pub fn transfer_fee_note() -> String {
-    polls_core::money::format_naira(
-        polls_core::money::transfer_gross_up(polls_core::money::BASE_AMOUNT_KOBO)
-            - polls_core::money::BASE_AMOUNT_KOBO,
-    )
 }
 
 #[cfg(test)]
@@ -95,13 +74,5 @@ mod tests {
     fn scheduled_body_includes_open_date() {
         let body = state_body(PollState::Scheduled, 1_798_239_600, RosterStatus::Ready);
         assert!(body.contains("26 December 2026"));
-    }
-
-    #[test]
-    fn transfer_note_shows_total_and_fee() {
-        let note = transfer_total_note();
-        assert!(note.contains("₦101.54"));
-        assert!(note.contains("₦1.54"));
-        assert_eq!(transfer_fee_note(), "₦1.54");
     }
 }

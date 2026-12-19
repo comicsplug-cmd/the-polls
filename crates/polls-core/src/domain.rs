@@ -1,6 +1,3 @@
-//! Domain types and pure state machines for elections, ballots, receipts and
-//! ballot codes.
-
 use std::fmt;
 use std::str::FromStr;
 
@@ -10,7 +7,6 @@ use crate::config::Config;
 use crate::crypto::{hmac256_hex, random_hex};
 use crate::time::year_two_digits;
 
-/// Public status shown on a receipt. Deliberately candidate-blind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PublicStatus {
@@ -42,7 +38,6 @@ impl PublicStatus {
     }
 }
 
-/// Internal ballot state machine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BallotStatus {
@@ -84,7 +79,6 @@ impl BallotStatus {
         })
     }
 
-    /// Terminal statuses are never settled or refunded again automatically.
     pub const fn is_terminal(self) -> bool {
         matches!(
             self,
@@ -103,8 +97,6 @@ impl fmt::Display for BallotStatus {
     }
 }
 
-/// Public receipt status mapping. Pending and verifying payments still read as
-/// "payment pending"; abandoned checkouts read as "not counted".
 pub const fn public_status(status: BallotStatus) -> PublicStatus {
     match status {
         BallotStatus::Pending | BallotStatus::Verifying => PublicStatus::PaymentPending,
@@ -138,7 +130,7 @@ impl FromStr for Channel {
         match value {
             "card" => Ok(Self::Card),
             "transfer" => Ok(Self::Transfer),
-            _ => Err("Choose card or Pay with Transfer"),
+            _ => Err("Choose a payment channel"),
         }
     }
 }
@@ -167,7 +159,6 @@ impl RosterStatus {
     }
 }
 
-/// What the public page should say about a poll right now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PollState {
     Open,
@@ -260,13 +251,6 @@ pub struct VoteInitRequest {
     pub channel: Channel,
 }
 
-/// Decide the public state of a poll from its row, the effective config and
-/// the current server time.
-///
-/// Demo mode is deliberately narrow: it requires a test key (checked inside
-/// `Config::demo_active`) and only then bypasses roster and schedule gates so
-/// the full payment loop can be rehearsed before launch. It never works with
-/// a live key.
 pub fn poll_state(election: &Election, config: &Config, now: i64) -> PollState {
     if !election.included {
         return PollState::Excluded;
@@ -296,7 +280,6 @@ pub fn poll_state(election: &Election, config: &Config, now: i64) -> PollState {
     PollState::Open
 }
 
-/// The 36 states plus the FCT, with the codes used by the location selector.
 pub const NIGERIAN_STATES: &[(&str, &str)] = &[
     ("AB", "Abia"),
     ("AD", "Adamawa"),
@@ -351,8 +334,6 @@ pub fn validate_location(country: Option<&str>, state: Option<&str>) -> Result<(
     Ok(())
 }
 
-/// Accept either the private-path receipt id (`pr_` + 32 hex) or the
-/// Paystack-derived public ballot code (`TP<YY>-XXXXXXXX-XXXXXXXX`).
 pub fn normalize_public_ref(value: &str) -> Option<String> {
     let value = value.trim();
     if let Some(rest) = value
@@ -385,10 +366,6 @@ pub fn new_receipt_id() -> String {
     format!("pr_{}", random_hex::<16>())
 }
 
-/// Paystack transaction reference. Only `-`, `.`, `=` and alphanumeric
-/// characters are allowed by Paystack's initialize endpoint; an underscore
-/// makes card checkout fail with an invalid-reference error while the transfer
-/// charge endpoint may still accept it.
 pub fn new_payment_reference() -> String {
     format!("poll-{}", random_hex::<16>())
 }
@@ -397,8 +374,6 @@ pub fn vote_code_prefix(close_at: i64) -> String {
     format!("TP{}", year_two_digits(close_at))
 }
 
-/// Public ballot code: one-way HMAC of the verified Paystack transaction id,
-/// scoped to the election. It never reveals the candidate or payment reference.
 pub fn vote_code_for(
     key: &str,
     election_id: i64,
@@ -524,13 +499,13 @@ mod tests {
     fn demo_mode_requires_a_test_key() {
         let mut cfg = ready_config();
         cfg.demo_mode = true;
-        // Live key + demo toggle must not enable demo behaviour.
+
         assert!(!cfg.demo_active());
         assert_eq!(
             poll_state(&election(RosterStatus::PendingQa, true), &cfg, 250),
             PollState::RosterPending
         );
-        // Test key enables demo mode and bypasses roster/schedule.
+
         cfg.paystack_secret = Some("sk_test_abc".into());
         assert!(cfg.demo_active());
         assert_eq!(

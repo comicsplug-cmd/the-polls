@@ -1,11 +1,3 @@
-//! Google OAuth 2.0 authorization-code sign-in for admin accounts.
-//!
-//! The browser is sent to Google with a one-time, hashed state value; the
-//! callback exchanges the code server-side, reads the verified email from
-//! Google's userinfo endpoint, checks the admin allowlist, and only then
-//! issues the same session cookie as password sign-in. Client credentials come
-//! from the admin console (encrypted at rest) or environment defaults.
-
 use polls_core::crypto::{hash_password, random_hex, sha256_hex};
 use polls_core::time::now_unix;
 use polls_store::admin;
@@ -35,7 +27,6 @@ struct UserInfo {
     name: Option<String>,
 }
 
-/// Build the Google authorization URL and persist a one-time state token.
 pub async fn start_login(app: &App) -> Result<String, ServiceError> {
     let effective = app.effective_config().await;
     if !effective.google_login_configured() {
@@ -75,9 +66,6 @@ fn verified(value: Option<&serde_json::Value>) -> bool {
     }
 }
 
-/// Complete the Google callback: validate state, exchange the code, read the
-/// verified email, enforce the allowlist and issue an admin session. Unknown
-/// allowlisted emails get an admin account on first sign-in.
 pub async fn finish_login(app: &App, code: &str, state: &str) -> Result<LoginResult, ServiceError> {
     let effective = app.effective_config().await;
     if !effective.google_login_configured() {
@@ -185,8 +173,6 @@ pub async fn finish_login(app: &App, code: &str, state: &str) -> Result<LoginRes
             ));
         }
         None => {
-            // A random, never-revealed password keeps the account Google-only
-            // until an operator deliberately sets a password.
             let random_secret = random_hex::<32>();
             let hash = hash_password(&random_secret).map_err(|e| {
                 ServiceError::Internal(format!("could not prepare admin account: {e}"))

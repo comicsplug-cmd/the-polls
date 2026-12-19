@@ -17,7 +17,6 @@ Prerequisites: Rust 1.94+ (edition 2024).
 
 ```sh
 cp .env.example .env
-# Edit .env: set HMAC keys, admin password hash, and optionally a Paystack test key.
 set -a; . ./.env; set +a
 cargo run -p polls-web
 ```
@@ -51,9 +50,9 @@ launch gate in `Config::launch_gates_complete`.
 ## Docker
 
 ```sh
-cp .env.example .env     # fill in values
+cp .env.example .env
 docker compose up -d --build
-# open http://127.0.0.1:8080
+open http://127.0.0.1:8080
 ```
 
 The `Dockerfile` is a multi-stage build (`rust:1.94-bookworm` → minimal
@@ -99,11 +98,11 @@ the-polls/
 ├── data/seed/elections.json # embedded election roster seed
 ├── deploy/
 │   ├── Caddyfile            # HTTPS reverse proxy to app:8080
-│   ├── aws/                 # CloudFormation template + notes
+│   ├── aws/                 # CloudFormation template
 │   ├── the-polls.service    # optional systemd unit for a host binary
 │   └── the-polls-backup.*   # systemd timer for nightly backups
 ├── scripts/backup.sh        # VACUUM INTO backup + S3 upload + retention
-└── docs/                    # deployment, operations, launch checklist, security
+└── docs/                    # deployment, operations, launch checklist
 ```
 
 Rules live in [`AGENTS.md`](AGENTS.md). Every crate root declares
@@ -147,8 +146,8 @@ PDF that was published, so no assembly races are listed for Borno.
 | `GET /` | Home: poll window, federal cards, state finder, live tallies |
 | `GET /federal`, `/state`, `/election/{slug}` | Public poll pages and ballot |
 | `GET /find`, `/receipt/{id}` | Candidate-blind ballot lookup and receipt |
-| `POST /vote` | Ballot form checkout (Pay with Transfer only) |
-| `POST /api/vote/init` | JSON checkout initialisation (transfer only; stale `channel` values are ignored) |
+| `POST /vote` | Ballot form checkout (redirects to Paystack hosted checkout) |
+| `POST /api/vote/init` | JSON checkout initialisation (Paystack hosted checkout; stale `channel` values are ignored) |
 | `GET /partials/grid/{scope}`, `/partials/tally/{slug}` | HTML fragments refreshed by `app.js` |
 | `GET /api/health` | `degraded` + `reasons` list; `503` only when the DB is down |
 | `GET /api/health/ready` | Readiness probe (`503` only when the DB is unreachable) |
@@ -170,14 +169,14 @@ applied to every response, including errors and assets.
 
 ## Payment behavior
 
-The product price is **₦100 (10,000 kobo)**. Checkout is **Pay with Transfer
-only**: hosted card checkout is retired because it hung on some mobile
-browsers. Both `/vote` and `/api/vote/init` force the transfer channel even if
-a client posts `channel: "card"`. Pay with Transfer uses a one-time Paystack
-charge account with a one-hour expiry; the code computes a conservative
-transfer gross-up (₦101.54 at the base price) and shows the exact amount, bank,
-account name and account number on the receipt. Do not use Dedicated Virtual
-Accounts.
+The product price is **₦100 (10,000 kobo)**. Every checkout uses **Paystack
+hosted checkout**: both `/vote` and `/api/vote/init` create the pending ballot
+and redirect the payer to `https://checkout.paystack.com/...`; stale `channel`
+values such as `transfer` are ignored. The app submits only the ₦100 base
+amount. The Paystack account has automatic fee pass-through enabled, so
+Paystack adds its fee on its own checkout page and displays the final total
+before the payer confirms. The app does not calculate, submit or display a fee
+total and does not use Dedicated Virtual Accounts.
 
 Paystack transaction verification is authoritative. A ballot counts only after
 verification of a successful NGN payment for at least the base product amount,
@@ -197,7 +196,7 @@ that won the claim.
 Every ballot has two identifiers:
 
 - A **receipt ID** (`pr_` plus 128 random bits) created at checkout so a
-  transfer payer can watch the payment land.
+  payer can watch the payment land.
 - A **ballot code** (`TP26-XXXXXXXX-XXXXXXXX`) derived with HMAC from the
   verified Paystack transaction id and the election id. It is created only when
   Paystack confirms success. It is one-way, election-scoped, and never reveals

@@ -1,4 +1,4 @@
-/* Shared primitives. Component-specific rules live in each component's styles.css. */
+
 
 *, *::before, *::after { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 96px; -webkit-text-size-adjust: 100%; }

@@ -1,6 +1,3 @@
-//! Paystack webhook event dispatch. The web layer verifies the HMAC signature
-//! over the raw body before calling this module.
-
 use polls_core::crypto::sha256_hex;
 use polls_store::ballots;
 use serde_json::Value;
@@ -46,8 +43,7 @@ pub async fn handle_event(app: &App, value: &Value, now: i64) -> Result<(), Serv
     if reference.is_empty() {
         return Err(ServiceError::Validation("Missing payment reference".into()));
     }
-    // Events for other transactions on the same Paystack account are acknowledged
-    // so Paystack stops retrying; only known references settle.
+
     if ballots::receipt_id_for_reference(&app.db, reference)
         .await?
         .is_none()

@@ -1,10 +1,3 @@
-//! Operator-managed integration secrets: Paystack API keys and the Google
-//! OAuth client used for admin sign-in.
-//!
-//! Values are encrypted at rest with the deployment's secrets key and are
-//! write-only from the console: reads return only whether a value is
-//! configured, where it came from and a short non-sensitive hint.
-
 use polls_core::crypto::encrypt_secret;
 use polls_core::time::now_unix;
 use polls_store::admin::{self, SessionRow};
@@ -76,7 +69,6 @@ fn status_for(
     }
 }
 
-/// Parse and normalise a comma/whitespace separated email allowlist.
 pub fn parse_allowed_emails(value: &str) -> Result<Vec<String>, String> {
     let mut out = Vec::new();
     for item in value.split(|c: char| c == ',' || c == ';' || c.is_whitespace()) {
@@ -156,9 +148,6 @@ fn encryption_key(app: &App) -> Result<&str, ServiceError> {
         .ok_or_else(|| ServiceError::Config("Secret storage is not configured".into()))
 }
 
-/// Validate and save Paystack keys entered in the console. The secret key is
-/// checked against Paystack before it is stored, so an invalid key is refused
-/// instead of silently breaking checkout later.
 pub async fn save_paystack_keys(
     app: &App,
     session: &SessionRow,
@@ -227,8 +216,6 @@ pub async fn save_paystack_keys(
     Ok(())
 }
 
-/// Remove the console-stored Paystack keys; the environment values (if any)
-/// take over again.
 pub async fn clear_paystack_keys(app: &App, session: &SessionRow) -> Result<(), ServiceError> {
     let now = now_unix();
     admin::delete_secret(&app.db, SECRET_PAYSTACK_SECRET_KEY, session.admin_id, now).await?;
@@ -236,8 +223,6 @@ pub async fn clear_paystack_keys(app: &App, session: &SessionRow) -> Result<(), 
     Ok(())
 }
 
-/// Save the Google OAuth client and admin email allowlist. A blank client
-/// secret keeps the previously stored/environment secret.
 pub async fn save_google_config(
     app: &App,
     session: &SessionRow,

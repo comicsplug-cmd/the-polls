@@ -9,16 +9,13 @@ use sqlx::SqlitePool;
 
 use crate::metrics::Metrics;
 
-/// Keys stored (encrypted) in `admin_secrets` by the admin console. Any row
-/// overrides the matching environment default at request time.
 pub const SECRET_PAYSTACK_SECRET_KEY: &str = "paystack_secret_key";
 pub const SECRET_PAYSTACK_PUBLIC_KEY: &str = "paystack_public_key";
 pub const SECRET_GOOGLE_CLIENT_ID: &str = "google_client_id";
 pub const SECRET_GOOGLE_CLIENT_SECRET: &str = "google_client_secret";
-/// Non-secret console setting holding the comma-separated Google allowlist.
+
 pub const SETTING_GOOGLE_ALLOWED_EMAILS: &str = "google_allowed_emails";
 
-/// Shared application state for the service layer and the web layer.
 pub struct App {
     pub db: SqlitePool,
     pub config: Config,
@@ -49,10 +46,6 @@ impl App {
         }
     }
 
-    /// Environment defaults with any console toggles applied on top. Loaded per
-    /// request so a toggle takes effect immediately. A settings read failure
-    /// falls back to the environment defaults rather than failing public reads;
-    /// admin pages query the store directly and surface store faults.
     pub async fn effective_config(&self) -> Config {
         let mut config = self.config.clone();
         match admin::load_settings(&self.db).await {
@@ -98,8 +91,6 @@ impl App {
         config
     }
 
-    /// Decrypt one stored console secret. Used by the secrets management code
-    /// to decide whether a console row is readable.
     pub fn decrypt_stored_secret(&self, ciphertext: &str) -> Option<String> {
         let key_material = self.config.secrets_encryption_key.as_deref()?;
         decrypt_secret(key_material, ciphertext)

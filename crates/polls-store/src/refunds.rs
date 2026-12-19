@@ -1,5 +1,3 @@
-//! Refund claims, status updates, queue and payment lookup.
-
 use polls_core::domain::BallotStatus;
 use sqlx::{FromRow, SqlitePool};
 
@@ -91,9 +89,8 @@ pub async fn get_refund_record(
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RefundKind {
-    /// Full refund for a ballot that must not count. Moves ballot to refunding.
     Full,
-    /// Partial refund of the surplus on a counted ballot. Ballot stays counted.
+
     Surplus,
 }
 
@@ -113,10 +110,6 @@ pub enum RefundClaim {
     NoClaim,
 }
 
-/// Atomically claim the right to send a refund request to Paystack.
-///
-/// A second caller sees `InProgress` (or `NoClaim`), so two concurrent clicks
-/// or a worker racing an operator can never issue two refunds.
 pub async fn claim_refund(
     pool: &SqlitePool,
     ballot_id: i64,
@@ -232,9 +225,6 @@ pub async fn claim_refund(
     }))
 }
 
-/// Apply a normalized provider refund status (`pending`, `processing`,
-/// `processed`, `failed`, `needs_attention`) to the payment and, for full
-/// refunds, the ballot.
 pub async fn update_refund_status(
     pool: &SqlitePool,
     ballot_id: i64,
@@ -359,7 +349,6 @@ pub struct RefundPollRow {
     pub kind: RefundKind,
 }
 
-/// Refunds awaiting a provider status refresh.
 pub async fn refunds_to_poll(
     pool: &SqlitePool,
     checked_before: i64,
@@ -394,7 +383,6 @@ pub async fn refunds_to_poll(
         .collect())
 }
 
-/// Refunds that were committed but never reached Paystack (no refund reference).
 pub async fn unsent_refunds(
     pool: &SqlitePool,
     older_than: i64,
@@ -412,8 +400,6 @@ pub async fn unsent_refunds(
     Ok(ids)
 }
 
-/// Resolve which ballot a refund webhook refers to, and whether the refund is
-/// a full refund (ballot in refund states) or a surplus refund (ballot counted).
 pub async fn find_ballot_for_refund_webhook(
     pool: &SqlitePool,
     refund_reference: &str,

@@ -1,5 +1,3 @@
-//! Admin authentication, sessions, console settings and operator actions.
-
 use std::sync::OnceLock;
 
 use polls_core::config::{DEFAULT_TERMS_VERSION, TOGGLE_KEYS};
@@ -59,16 +57,12 @@ fn session_key(app: &App) -> Result<&str, ServiceError> {
         .ok_or_else(|| ServiceError::Config("Admin sessions are not configured".into()))
 }
 
-/// Verify credentials and create a session. Always performs one Argon2
-/// verification, even for an unknown or disabled username, so timing does not
-/// reveal whether an account exists.
 pub async fn login(app: &App, username: &str, password: &str) -> Result<LoginResult, ServiceError> {
     let username = username.trim();
     let account = admin::find_admin_by_username(&app.db, username).await?;
     let verified = match &account {
         Some(creds) => verify_password(password, &creds.password_hash),
         None => {
-            // Run the same work against a real hash to avoid an oracle.
             let hash = app
                 .config
                 .admin_password_hash
@@ -85,15 +79,11 @@ pub async fn login(app: &App, username: &str, password: &str) -> Result<LoginRes
     issue_session(app, creds.id).await
 }
 
-/// Create a live admin session for an already-authenticated account. Shared by
-/// password sign-in and Google sign-in.
 pub(crate) async fn issue_session(app: &App, admin_id: i64) -> Result<LoginResult, ServiceError> {
     let key = session_key(app)?;
     let now = now_unix();
     let token = random_hex::<32>();
-    // The CSRF token is derived from the session token with the server key, so
-    // the server can re-render it into forms on every page load without
-    // storing the raw value. It changes only when the session changes.
+
     let csrf_token = hmac256_hex(key, &format!("csrf:{token}"));
     let token_hash = hmac256_hex(key, &token);
     let csrf_hash = hmac256_hex(key, &csrf_token);
@@ -116,7 +106,6 @@ pub async fn logout(app: &App, token: &str) -> Result<(), ServiceError> {
     Ok(())
 }
 
-/// Resolve a session cookie to an active admin session.
 pub async fn authenticate(
     app: &App,
     token: &str,
@@ -140,7 +129,6 @@ pub async fn authenticate(
     Ok(session)
 }
 
-/// Validate the CSRF token of an already-resolved session without re-reading it.
 pub fn verify_csrf(
     app: &App,
     session: &SessionRow,
@@ -211,9 +199,6 @@ pub async fn overview(app: &App, session: &SessionRow) -> Result<OverviewView, S
     })
 }
 
-/// Change the signed-in admin's password. The current password must verify,
-/// the new one must be 16-256 characters and different, and every other live
-/// session for the account is signed out.
 pub async fn change_password(
     app: &App,
     session: &SessionRow,
@@ -387,7 +372,6 @@ pub async fn audit_page(
     Ok((rows, total))
 }
 
-/// Resolve a ballot by receipt for admin refund actions.
 pub async fn ballot_for_receipt(
     app: &App,
     receipt_id: &str,
@@ -397,15 +381,11 @@ pub async fn ballot_for_receipt(
         .ok_or_else(|| ServiceError::NotFound("Receipt not found".into()))
 }
 
-/// Recompute the CSRF token for a live session token so server-rendered forms
-/// can embed it without storing the raw value.
 pub fn csrf_token_for(app: &App, token: &str) -> Result<String, ServiceError> {
     let key = session_key(app)?;
     Ok(hmac256_hex(key, &format!("csrf:{token}")))
 }
 
-/// Bulk roster sign-off for one race family. `kind` is the console filter key
-/// (president, governor, senate, house, assembly, or all).
 pub async fn set_roster_bulk(
     app: &App,
     session: &SessionRow,

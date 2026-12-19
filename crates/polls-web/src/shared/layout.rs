@@ -1,5 +1,3 @@
-//! Page shell: head metadata, header, footer and shared banners.
-
 use maud::{DOCTYPE, Html, html};
 use polls_core::config::Config;
 
@@ -50,7 +48,6 @@ pub fn full_title(title: &str) -> String {
     }
 }
 
-/// Render the complete document for a public or admin page.
 pub fn page(config: &Config, meta: &PageMeta<'_>, content: Html) -> Html {
     let canonical = absolute_url(config, meta.canonical_path);
     let og_image = absolute_url(config, "/og-image.png");

@@ -1,4 +1,3 @@
-//! SQLite persistence for The Polls. All timestamps are Unix seconds (i64).
 #![forbid(unsafe_code)]
 
 pub mod admin;
@@ -18,8 +17,6 @@ use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
 
 pub use error::StoreError;
 
-/// Connect to SQLite, run migrations and enable WAL + foreign keys.
-/// In-memory URLs get a single connection so every query sees the same DB.
 pub async fn connect(url: &str) -> Result<SqlitePool, StoreError> {
     let options = SqliteConnectOptions::from_str(url)?
         .create_if_missing(true)
@@ -34,13 +31,11 @@ pub async fn connect(url: &str) -> Result<SqlitePool, StoreError> {
     Ok(pool)
 }
 
-/// Run all embedded migrations.
 pub async fn migrate(pool: &SqlitePool) -> Result<(), StoreError> {
     sqlx::migrate!("./migrations").run(pool).await?;
     Ok(())
 }
 
-/// Cheap database liveness probe.
 pub async fn ping(pool: &SqlitePool) -> Result<(), StoreError> {
     sqlx::query_scalar::<_, i64>("SELECT 1")
         .fetch_one(pool)
@@ -48,8 +43,6 @@ pub async fn ping(pool: &SqlitePool) -> Result<(), StoreError> {
     Ok(())
 }
 
-/// Consistent online backup using SQLite's `VACUUM INTO`, followed by an
-/// integrity check on the copy. The destination file must not exist yet.
 pub async fn backup_database(pool: &SqlitePool, dest_path: &str) -> Result<(), StoreError> {
     let escaped = dest_path.replace('\'', "''");
     let sql = format!("VACUUM INTO '{escaped}'");

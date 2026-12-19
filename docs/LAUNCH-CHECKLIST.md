@@ -15,9 +15,9 @@ The single `the-polls` binary and website remain in preview until each applicabl
 - [ ] Confirm no National Assembly or State Assembly poll appears in the roster.
 - [ ] Choose the permanent domain; configure DNS, TLS, callback URL and Paystack webhook URL.
 - [ ] Replace any test credentials that were shared or exposed. Keep live keys only in root-owned server secrets.
-- [ ] Obtain Paystack live approval and confirm temporary Pay with Transfer is enabled on the account. Do not use Dedicated Virtual Accounts.
+- [ ] Obtain Paystack live approval and confirm the intended hosted checkout channels are enabled on the account. Do not use Dedicated Virtual Accounts.
 - [ ] Run a full test-mode rehearsal for local card, international card (including American Express if enabled) and transfer. Capture Paystack's checkout total, verify response fields, actual amount, fee, refund amount and webhook event for each flow.
-- [ ] Confirm that the hosted card checkout passes the correct fees and the Charge API transfer amount nets the ₦100 base after fees. Adjust the transfer fee formula if provider pricing or rounding differs.
+- [ ] Confirm that hosted checkout submits the ₦100 base amount and that Paystack's fee pass-through appears on its checkout page and nets the base after fees.
 - [ ] Test underpayment, overpayment, duplicate card signature, missing signature, late payment, expired transfer, bad currency, invalid webhook signature, duplicate webhook and concurrent settlement. Verify full refund behavior in the Paystack dashboard.
 - [ ] Verify the ballot code is created only after verification, `/find` resolves both the receipt ID and the ballot code, and neither the receipt page nor its JSON reveals the candidate or payment reference.
 - [ ] Verify rate limits on vote init, admin login and the payment callback; confirm `429` responses do not block legitimate receipt polling.

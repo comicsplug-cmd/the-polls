@@ -1,4 +1,3 @@
-# Normalize line endings so Linux hosts and containers get LF.
 * text=auto
 
 *.sh text eol=lf

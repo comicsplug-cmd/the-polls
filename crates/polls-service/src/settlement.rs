@@ -1,6 +1,3 @@
-//! Settlement: verify a payment with Paystack, then atomically count the
-//! ballot or mark it for refund inside one SQLite transaction.
-
 use polls_core::crypto::{hmac256_hex, random_hex};
 use polls_core::domain::{BallotStatus, Channel, vote_code_for};
 use polls_core::time::{now_unix, parse_rfc3339};
@@ -22,11 +19,6 @@ pub enum SettlementResult {
     DuplicateEvent,
 }
 
-/// Whether the channel Paystack reports is acceptable for the checkout the
-/// payer used. Hosted checkout ("card") falls back to all channels the
-/// merchant account has active when the card channel is unavailable, so it
-/// accepts any channel Paystack's hosted page can produce. The temporary
-/// transfer account is restricted to bank transfers.
 pub(crate) fn channel_matches(ballot: Channel, provider_channel: &str) -> bool {
     match ballot {
         Channel::Card => matches!(
@@ -111,8 +103,6 @@ pub async fn settle_reference(
         if matches!(status.as_str(), "failed" | "abandoned" | "reversed") {
             ballots::abandon_from_verify(&app.db, record.ballot_id, &claim_id).await?;
         } else {
-            // Non-terminal provider status (pending/ongoing/queued): release
-            // the claim so reconciliation can retry or expire the checkout.
             ballots::release_verify_claim(
                 &app.db,
                 record.ballot_id,
@@ -148,8 +138,7 @@ pub async fn settle_reference(
     let amount_ok =
         actual_amount >= record.base_amount_kobo && actual_amount >= record.requested_amount_kobo;
     let paid_at_unix = tx.paid_at.as_deref().and_then(parse_rfc3339);
-    // Demo mode only bypasses timing when a test key is configured; a console
-    // toggle can never disable the cutoff for a live payment.
+
     let on_time = effective.demo_active()
         || paid_at_unix
             .map(|p| {
