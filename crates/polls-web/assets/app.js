@@ -352,7 +352,7 @@
     ctx.font = "600 17px " + mono;
     var stamp = updated ? "Count updated " + new Date(updated * 1000).toLocaleString("en-NG", { timeZone: "Africa/Lagos" }) + " WAT" : "No ballots counted yet";
     ctx.fillText(stamp, 64, footerTop + 232);
-    if (url) ctx.fillText(url.replace(/^https?:\/\
+    if (url) ctx.fillText(url.replace(/^https?:\/\//, ""), 64, footerTop + 260);
     ctx.textAlign = "right";
     ctx.fillStyle = "#f0b84b";
     ctx.font = "900 24px " + mono;
@@ -431,6 +431,45 @@
     });
   }
 
+  function initAnalytics() {
+    var path = window.location.pathname || "/";
+    if (path === "/admin" || path.indexOf("/admin/") === 0) return;
+    var meta = document.querySelector('meta[name="ga-measurement-id"]');
+    var id = meta ? meta.getAttribute("content") || "" : "";
+    if (!/^G-[A-Z0-9]+$/.test(id) || typeof URL !== "function") return;
+
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
+    window.gtag("js", new Date());
+    window.gtag("config", id, { send_page_view: false });
+
+    function cleanLocation() {
+      var u = new URL(window.location.href);
+      u.searchParams.delete("reference");
+      u.searchParams.delete("trxref");
+      return u;
+    }
+    var current = cleanLocation();
+    window.gtag("event", "page_view", {
+      page_title: document.title,
+      page_location: current.toString(),
+      page_path: current.pathname + current.search
+    });
+
+    document.addEventListener("click", function (event) {
+      var target = event.target;
+      if (!target || !target.closest) return;
+      var link = target.closest('a[href^="https://checkout.paystack.com/"]');
+      if (!link) return;
+      window.gtag("event", "begin_checkout", { transport_type: "beacon" });
+    });
+
+    var script = document.createElement("script");
+    script.async = true;
+    script.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(id);
+    document.head.appendChild(script);
+  }
+
   function init() {
     initCountdowns();
     initTallyPolls();
@@ -440,6 +479,7 @@
     initShare();
     initTallyExport();
     initRaceFilters();
+    initAnalytics();
   }
 
   if (document.readyState === "loading") {

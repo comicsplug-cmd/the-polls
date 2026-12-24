@@ -987,6 +987,10 @@ pub async fn privacy(State(state): State<WebState>) -> Response {
                 p { "A receipt page shows the poll, status, and time only. It never shows the candidate selected or payment identifiers. Its title and share metadata are also candidate-blind." }
             }
             section {
+                h2 { "Analytics" }
+                p { "We use Google Analytics 4 to measure aggregate visits, referring sources, approximate region, and device type. We send page paths without payment reference parameters, do not send candidate choices or payment details to Google, and do not load analytics on the admin console." }
+            }
+            section {
                 h2 { "Security" }
                 p { "Payment events are verified against the raw webhook body and deduplicated. Raw webhook payloads and payer details are not stored. The restricted admin console uses password hashing, secure session cookies, CSRF checks, and an audit trail. Production backups must be encrypted and access-controlled." }
             }

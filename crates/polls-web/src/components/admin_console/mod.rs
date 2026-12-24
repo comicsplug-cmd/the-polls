@@ -68,6 +68,50 @@ fn status_chips(overview: &polls_service::admin::OverviewView) -> Html {
     }
 }
 
+fn revenue_section(data: &DashboardData<'_>) -> Html {
+    let revenue = &data.overview.revenue;
+    let resolved = revenue.counted + revenue.abandoned;
+    html! {
+        section class="admin-section" id="revenue" aria-labelledby="revenue-heading" {
+            div class="section-heading" {
+                div {
+                    p class="eyebrow" { "REVENUE & CONVERSION" }
+                    h2 id="revenue-heading" { "Money and ballot funnel" }
+                }
+                p class="heading-note" {
+                    "Snapshot from the database at page load. Refresh to update; pair with GA4 traffic for visit-to-vote conversion."
+                }
+            }
+            div class="admin-control-grid" {
+                section class="admin-card" {
+                    h3 { "Gross collected" }
+                    p class="admin-card-blurb" { "Total paid by payers (base + fee), including amounts later refunded." }
+                    strong { (naira(revenue.gross_paid_kobo)) }
+                }
+                section class="admin-card" {
+                    h3 { "Refunded / fees" }
+                    p class="admin-card-blurb" { "Processed refunds vs. Paystack fees recorded on paid payments." }
+                    strong { (naira(revenue.refunded_kobo)) }
+                    " · "
+                    span { (naira(revenue.fee_kobo)) }
+                }
+                section class="admin-card" {
+                    h3 { "Ballot funnel" }
+                    p class="admin-card-blurb" {
+                        "Counted " (revenue.counted) " · awaiting " (revenue.awaiting_payment)
+                        " · abandoned " (revenue.abandoned) " · refund queue/done " (revenue.refunded_ballots) "."
+                    }
+                    @if resolved > 0 {
+                        strong { "Counted in " (revenue.counted * 100 / resolved) "% of resolved ballots" }
+                    } @else {
+                        span class="muted" { "No resolved ballots yet." }
+                    }
+                }
+            }
+        }
+    }
+}
+
 fn settings_section(data: &DashboardData<'_>) -> Html {
     html! {
         section class="admin-section" id="settings" aria-labelledby="settings-heading" {
@@ -556,11 +600,11 @@ fn accounts_section(data: &DashboardData<'_>) -> Html {
                 p class="muted" { "Signed in as " strong { (data.username) } ". Enter the current password, then choose a new one of at least 16 characters. Other sessions for this account are signed out." }
                 label class="field-label" for="current-admin-password" { "Current password" }
                 input class="input" id="current-admin-password" name="current_password" type="password" autocomplete="current-password" required;
-                label class="field-label" for="new-admin-password" { "New password" }
-                input class="input" id="new-admin-password" name="new_password" type="password" autocomplete="new-password" aria-describedby="new-admin-password-change-hint" required;
+                label class="field-label" for="change-admin-password" { "New password" }
+                input class="input" id="change-admin-password" name="new_password" type="password" autocomplete="new-password" aria-describedby="new-admin-password-change-hint" required;
                 p class="muted" id="new-admin-password-change-hint" { "At least 16 characters. It is hashed on the server and never shown again." }
-                label class="field-label" for="new-admin-password-confirm" { "Confirm new password" }
-                input class="input" id="new-admin-password-confirm" name="new_password_confirm" type="password" autocomplete="new-password" required;
+                label class="field-label" for="change-admin-password-confirm" { "Confirm new password" }
+                input class="input" id="change-admin-password-confirm" name="new_password_confirm" type="password" autocomplete="new-password" required;
                 button type="submit" class="button button-outline" { "Change password" }
             }
             form class="admin-create-account" method="post" action="/admin/accounts" data-busy-label="Creating…" {
@@ -692,6 +736,7 @@ pub fn dashboard(data: &DashboardData<'_>) -> Html {
             }
             (status_chips(data.overview))
             nav class="admin-nav" aria-label="Console sections" {
+                a href="#revenue" { "Revenue" }
                 a href="#secrets" { "Keys" }
                 a href="#settings" { "Controls" }
                 a href="#elections" { "Polls" }
@@ -700,6 +745,7 @@ pub fn dashboard(data: &DashboardData<'_>) -> Html {
                 a href="#accounts" { "Accounts" }
                 a href="#audit" { "Audit" }
             }
+            (revenue_section(data))
             (secrets_section(data))
             (settings_section(data))
             (elections_section(data))

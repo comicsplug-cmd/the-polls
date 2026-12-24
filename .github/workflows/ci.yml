@@ -26,6 +26,9 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
+      - name: Check embedded JS syntax
+        run: node --check crates/polls-web/assets/app.js
+
       - name: Format
         run: cargo fmt --all --check
 

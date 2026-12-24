@@ -53,6 +53,11 @@ pub fn page(config: &Config, meta: &PageMeta<'_>, content: Html) -> Html {
     let og_image = absolute_url(config, "/og-image.png");
     let base = config.public_base_url.trim_end_matches('/');
     let title = full_title(meta.title);
+    let ga_id = if meta.canonical_path.starts_with("/admin") {
+        None
+    } else {
+        config.ga_measurement_id.as_deref()
+    };
     let structured = serde_json::json!({
         "@context": "https://schema.org",
         "@graph": [
@@ -111,6 +116,9 @@ pub fn page(config: &Config, meta: &PageMeta<'_>, content: Html) -> Html {
                 meta name="twitter:image" content=(og_image);
                 meta name="twitter:image:alt" content="The Polls — independent Nigerian mock poll. Not INEC.";
                 link rel="stylesheet" href="/assets/app.css";
+                @if let Some(ga_id) = ga_id {
+                    meta name="ga-measurement-id" content=(ga_id);
+                }
                 script src="/assets/app.js" defer {}
             }
             body {

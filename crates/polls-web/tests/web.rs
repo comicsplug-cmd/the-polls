@@ -1868,3 +1868,40 @@ async fn admin_can_filter_paginate_and_bulk_verify_rosters() {
     .unwrap();
     assert_eq!(audit, 1);
 }
+
+#[tokio::test]
+async fn analytics_tag_renders_on_public_pages_only_when_valid() {
+    let default_env = setup().await;
+    let response = get(&default_env, "/method").await;
+    let (_, _, body) = read(response).await;
+    assert!(!body.contains("ga-measurement-id"));
+
+    let env = setup_with(&[("GA_MEASUREMENT_ID", "G-TEST123ABC")]).await;
+    let response = get(&env, "/method").await;
+    let (_, headers, body) = read(response).await;
+    assert!(body.contains(r#"name="ga-measurement-id" content="G-TEST123ABC""#));
+    let csp = header_value(&headers, "content-security-policy");
+    assert!(csp.contains("https://www.googletagmanager.com"));
+
+    let admin_response = get(&env, "/admin").await;
+    let (_, _, admin_body) = read(admin_response).await;
+    assert!(!admin_body.contains("ga-measurement-id"));
+
+    let bad_env = setup_with(&[("GA_MEASUREMENT_ID", "G-bad-id")]).await;
+    let response = get(&bad_env, "/method").await;
+    let (_, _, body) = read(response).await;
+    assert!(!body.contains("ga-measurement-id"));
+}
+
+#[tokio::test]
+async fn admin_dashboard_renders_revenue_and_unique_password_ids() {
+    let env = setup().await;
+    let (cookie, _) = login(&env).await;
+    let response = get_with(&env, "/admin", &[("cookie", &cookie)]).await;
+    let (status, _, body) = read(response).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains(r#"id="revenue""#));
+    assert!(body.contains("Gross collected"));
+    assert_eq!(body.matches(r#"id="new-admin-password""#).count(), 1);
+    assert_eq!(body.matches(r#"id="change-admin-password""#).count(), 1);
+}

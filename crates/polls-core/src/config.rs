@@ -66,6 +66,18 @@ pub struct Config {
     pub google_userinfo_url: String,
 
     pub secrets_encryption_key: Option<String>,
+    pub ga_measurement_id: Option<String>,
+}
+
+pub fn valid_ga_measurement_id(value: &str) -> bool {
+    let Some(suffix) = value.strip_prefix("G-") else {
+        return false;
+    };
+    !suffix.is_empty()
+        && suffix.len() <= 32
+        && suffix
+            .bytes()
+            .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
 }
 
 fn env_bool(source: &dyn Fn(&str) -> Option<String>, name: &str, default: bool) -> bool {
@@ -222,6 +234,8 @@ impl Config {
                 .unwrap_or_else(|| "https://www.googleapis.com/oauth2/v3/userinfo".into()),
             secrets_encryption_key: nonempty(&source, "SECRETS_ENCRYPTION_KEY")
                 .or(admin_session_hmac_key),
+            ga_measurement_id: nonempty(&source, "GA_MEASUREMENT_ID")
+                .filter(|v| valid_ga_measurement_id(v)),
         }
     }
 
@@ -469,6 +483,21 @@ mod tests {
                 .find(|(k, _)| k == name)
                 .map(|(_, v)| v.clone())
         }
+    }
+
+    #[test]
+    fn ga_measurement_id_validation_and_loading() {
+        assert!(valid_ga_measurement_id("G-ABC123XYZ9"));
+        assert!(!valid_ga_measurement_id(""));
+        assert!(!valid_ga_measurement_id("UA-12345-1"));
+        assert!(!valid_ga_measurement_id("G-lower123"));
+        assert!(!valid_ga_measurement_id("G-ABC123\"><script>"));
+        let cfg = Config::from_source(map(&[("GA_MEASUREMENT_ID", "G-TEST123ABC")]));
+        assert_eq!(cfg.ga_measurement_id.as_deref(), Some("G-TEST123ABC"));
+        let invalid = Config::from_source(map(&[("GA_MEASUREMENT_ID", "G-bad")]));
+        assert!(invalid.ga_measurement_id.is_none());
+        let unset = Config::from_source(map(&[]));
+        assert!(unset.ga_measurement_id.is_none());
     }
 
     #[test]

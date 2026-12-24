@@ -451,6 +451,32 @@ pub struct OverviewElectionRow {
     pub refunds: i64,
 }
 
+#[derive(Debug, Clone, FromRow)]
+pub struct RevenueSummaryRow {
+    pub counted: i64,
+    pub awaiting_payment: i64,
+    pub abandoned: i64,
+    pub refunded_ballots: i64,
+    pub gross_paid_kobo: i64,
+    pub refunded_kobo: i64,
+    pub fee_kobo: i64,
+}
+
+pub async fn revenue_summary(pool: &SqlitePool) -> Result<RevenueSummaryRow, StoreError> {
+    Ok(sqlx::query_as::<_, RevenueSummaryRow>(
+        "SELECT \
+            (SELECT COUNT(*) FROM ballots WHERE status='counted') AS counted, \
+            (SELECT COUNT(*) FROM ballots WHERE status IN ('pending','verifying')) AS awaiting_payment, \
+            (SELECT COUNT(*) FROM ballots WHERE status='abandoned') AS abandoned, \
+            (SELECT COUNT(*) FROM ballots WHERE status IN ('refund_pending','refunding','refunded','refund_failed')) AS refunded_ballots, \
+            COALESCE((SELECT SUM(actual_amount_kobo) FROM payments WHERE paid_at IS NOT NULL), 0) AS gross_paid_kobo, \
+            COALESCE((SELECT SUM(refund_amount_kobo) FROM payments WHERE refund_status='processed'), 0) AS refunded_kobo, \
+            COALESCE((SELECT SUM(fee_kobo) FROM payments WHERE paid_at IS NOT NULL), 0) AS fee_kobo",
+    )
+    .fetch_one(pool)
+    .await?)
+}
+
 pub async fn overview_elections(pool: &SqlitePool) -> Result<Vec<OverviewElectionRow>, StoreError> {
     let rows = sqlx::query_as::<_, OverviewElectionRow>(
         "SELECT e.slug, e.title, e.open_at, e.close_at, e.included, e.roster_status, e.force_closed_at, \

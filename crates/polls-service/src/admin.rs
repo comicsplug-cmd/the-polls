@@ -5,7 +5,8 @@ use polls_core::crypto::{ct_eq, hash_password, hmac256_hex, random_hex, verify_p
 use polls_core::domain::RosterStatus;
 use polls_core::time::now_unix;
 use polls_store::admin::{
-    self, AdminAccountRow, AdminActiveOutcome, AuditRow, OverviewElectionRow, SessionRow,
+    self, AdminAccountRow, AdminActiveOutcome, AuditRow, OverviewElectionRow, RevenueSummaryRow,
+    SessionRow,
 };
 use polls_store::refunds::PaymentLookup;
 use polls_store::{StoreError, ballots};
@@ -40,6 +41,7 @@ pub struct OverviewView {
     pub terms_version: &'static str,
     pub settings: Vec<SettingView>,
     pub elections: Vec<OverviewElectionRow>,
+    pub revenue: RevenueSummaryRow,
     pub current_admin_id: i64,
     pub operator_name: String,
     pub support_email: String,
@@ -183,6 +185,7 @@ pub async fn overview(app: &App, session: &SessionRow) -> Result<OverviewView, S
     let effective = app.effective_config().await;
     let settings = settings_snapshot(app).await?;
     let elections = admin::overview_elections(&app.db).await?;
+    let revenue = admin::revenue_summary(&app.db).await?;
     Ok(OverviewView {
         mode: effective.mode_label(),
         demo_mode: effective.demo_active(),
@@ -193,6 +196,7 @@ pub async fn overview(app: &App, session: &SessionRow) -> Result<OverviewView, S
         terms_version: DEFAULT_TERMS_VERSION,
         settings,
         elections,
+        revenue,
         current_admin_id: session.admin_id,
         operator_name: effective.operator_name.clone(),
         support_email: effective.support_email.clone(),
